@@ -1,29 +1,45 @@
-# NBT store plugins
+# NBT Store plugins
 
-This repository publishes the packages shown in the NBT store. It does not contain plugin source and it does not compile anything. CI downloads pinned GitHub release assets and packs **one plugin per release**.
+This repository publishes the [plugin releases](https://github.com/spector15155/nbt-store-plugins/releases) that appear in NBT Store for Android. Each [plugin manifest](plugins/) selects files from a specific upstream release and pins the download by SHA-256. The packer uses the original binaries without recompiling them.
 
-`aa` and `aa-tile` are two plugins. They are never combined into one package.
+## Available packages
 
-| Plugin | Release tag | Package | Upstream |
-| --- | --- | --- | --- |
-| Android Auto | `aa/v1.9.38` | Daemon `nbt-aad` plus the iDrive plugin files | [Sq00ky/Supra-iDrive6-Android-Auto](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto) tag `brwsr-ap` |
-| Android Auto tile | `aa-tile/v5.0.0` | The `aa-tile` program only | [deathwalker80/nbt-aa-tile](https://github.com/deathwalker80/nbt-aa-tile) tag `v5` (upstream build 5) |
+| Plugin | Store package | Upstream release |
+| --- | --- | --- |
+| [Android Auto](plugins/aa/plugin.json) | `aa.zip` contains `nbt-aad` and the iDrive PluginApp | [NBT-AAD · brwsr-ap](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto/releases/tag/brwsr-ap) |
+| [Android Auto tile](plugins/aa-tile/plugin.json) | `aa-tile.zip` contains the standalone tile program | [nbt-aa-tile · v5](https://github.com/deathwalker80/nbt-aa-tile/releases/tag/v5) |
 
-A catalog version is `major.minor.patch`. Upstream build 5 is catalog version `5.0.0`. The bytes stay the upstream program; this repository does not rebuild it.
+**The tile is a separate download.** The current head unit installer accepts the Android Auto package and PluginApps. It does not yet install standalone programs such as `aa-tile`.
 
-## What a release contains
+## Check the catalog
 
-Pushing the tag `plugin-id/vX.Y.Z` creates a GitHub release whose title is the plugin's display name. The release has exactly one asset, `plugin-id.zip`.
+Run the [packer](tools/pack.py) from the repository root with Python 3 and internet access. It uses the Python standard library.
 
-Android Auto's zip contains `package.npm`, `nbt-aad`, `libNbtAad.so`, `NbtAad.manifest`, `NbtAad.xml`, and the two resource zips. `pf_aa` is not part of that plugin.
+```sh
+python tools/pack.py check
+```
 
-The tile zip contains `package.npm` and `aa-tile`. Boot scripts, `hook.txt`, and `aa-menu-look` are not part of that plugin. Those files install or edit the head unit by themselves; the store package does not carry them. The current head-unit installer accepts a PluginApp and the Android Auto package. It does not yet install this program package.
+This downloads the pinned assets, validates their contents and builds each package in memory. A successful run prints the plugin ID, version and package size for each manifest. If a checksum changes, verify the upstream release before updating the manifest.
 
-`package.npm` records the file sizes and SHA-256 hashes. Its firmware line says `firmware deferred`: one car's fingerprint does not belong in a package shared by every car. The head unit decides compatibility when the package is offered.
+## Build one release locally
 
-## Add a plugin
+```sh
+python tools/pack.py release aa/v1.9.38 dist
+```
 
-Open a pull request that adds `plugins/<id>/plugin.json` and nothing else from the build. Do not commit source trees, object files, or downloaded binaries. CI downloads the pinned assets, checks the hashes, and packs the plugin. A pull request does not publish a release.
+The tag must match the ID and version in [the Android Auto manifest](plugins/aa/plugin.json). This example writes `aa.zip`, `NOTES.md`, `title.txt` and `asset-name.txt` under `dist/`. It does not publish anything.
+
+Every ZIP includes `package.npm` with the size and SHA-256 of each payload file. The `firmware deferred` entry leaves the compatibility decision to the head unit. The Android Auto archive excludes `pf_aa`. The tile archive excludes boot scripts, `hook.txt` and `aa-menu-look`.
+
+## Add or update a plugin
+
+1. Create or edit `plugins/<id>/plugin.json`. Use the same lowercase ID for the directory and manifest.
+2. Select a release that permits redistribution. Record its repository, tag, asset hashes, license and required notice.
+3. Map each archive member to its destination filename. Use `dest` for a single file or `members` for files inside a ZIP.
+4. Run the catalog check and submit the manifest in a pull request. Leave downloaded assets and generated ZIPs out of Git.
+
+<details>
+<summary>Example PluginApp manifest and validation rules</summary>
 
 ```json
 {
@@ -66,7 +82,11 @@ Rules CI enforces:
 
 CI rejects install scripts, `hook.txt`, `hmiplugins`, symlinks, extra files, a missing hash, and a package that mixes two plugins. Do not ask CI to clone a source tree or run a compiler. Packaging is the only step.
 
-After the pull request is merged, a maintainer pushes `plugin-id/vX.Y.Z` on that commit. That tag is the only thing that publishes the release.
+</details>
+
+## Publish a release
+
+After the pull request merges, a maintainer pushes a tag of the form `<id>/v<major>.<minor>.<patch>` on the reviewed commit. CI publishes one GitHub release with one ZIP named `<id>.zip`. For example, upstream tile build `v5` corresponds to catalog tag `aa-tile/v5.0.0`.
 
 ## License
 
