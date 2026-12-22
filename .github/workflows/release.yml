@@ -18,7 +18,7 @@ jobs:
           python-version: "3.12"
       - name: Pack the tagged plugin
         run: python tools/pack.py release "$GITHUB_REF_NAME" dist
-      - name: Publish one asset
+      - name: Publish package and index
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -26,4 +26,4 @@ jobs:
           title=$(cat dist/title.txt)
           asset=$(cat dist/asset-name.txt)
           test "$asset" = "$(basename "$asset")"
-          gh release create "$GITHUB_REF_NAME" --title "$title" --notes-file dist/NOTES.md "dist/$asset"
+          gh release create "$GITHUB_REF_NAME" --title "$title" --notes-file dist/NOTES.md "dist/$asset" dist/index.json

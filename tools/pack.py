@@ -255,23 +255,36 @@ def check_files(doc, files):
     check_pluginapp_files(identifier, files)
 
 
-def package_npm(doc, files):
-    kind = "android-auto" if doc["kind"] == "android-auto" else doc["kind"]
-    label = doc["packageId"] if doc["kind"] != "program" else doc["id"]
-    lines = ["NBTPM-PACKAGE-1", f"{label} {doc['version']} {kind}", "firmware deferred", "requires 0"]
+def package_id(doc):
+    if doc["kind"] == "android-auto":
+        return "com.github.sq00ky.android-auto"
+    if doc["kind"] == "pluginapp":
+        return "store." + doc["packageId"].lower()
+    return doc["id"]
+
+
+def nbtpkg_bytes(doc, files):
+    check_files(doc, files)
+    install = {"files": [], "reboot": "none" if doc["kind"] == "program" else "hmi-restart"}
+    if doc["kind"] == "android-auto":
+        install["serialServices"] = [{"name": "AndroidAuto", "program": "nbt-aad"}]
+    manifest = {"manifestVersion": 1, "id": package_id(doc), "version": doc["version"],
+                "name": doc["name"], "contents": [], "install": install}
     for name in expected_names(doc):
         data = files[name]
-        lines.append(f"{hashlib.sha256(data).hexdigest()} {len(data)} {name}")
-    return ("\n".join(lines) + "\n").encode("ascii")
-
-
-def zip_bytes(doc, files):
-    check_files(doc, files)
+        executable = doc["kind"] == "program" or name in ("nbt-aad", "kombi-player")
+        dest = "${app}/" if executable else "${plugins}/" + doc["packageId"] + "/"
+        manifest["contents"].append({"path": name, "size": len(data),
+                                     "sha256": hashlib.sha256(data).hexdigest()})
+        install["files"].append({"src": name, "dest": dest + name,
+                                 "mode": "0755" if executable else "0644"})
     buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("package.npm", package_npm(doc, files))
+    with zipfile.ZipFile(buffer, "w") as archive:
+        # Fixed timestamps make repeated builds of a release reproducible.
+        archive.writestr(zipfile.ZipInfo("manifest.json"), json.dumps(manifest, indent=2).encode())
         for name in expected_names(doc):
-            archive.writestr(name, files[name])
+            archive.writestr(zipfile.ZipInfo(name), files[name], compress_type=zipfile.ZIP_DEFLATED)
+    require(buffer.tell() <= FILE_LIMIT, "nbtpkg exceeds the phone archive limit")
     return buffer.getvalue()
 
 
@@ -293,7 +306,7 @@ def collect_files(doc, fetcher):
 
 
 def pack_plugin(doc, fetcher=download):
-    return zip_bytes(doc, collect_files(doc, fetcher))
+    return nbtpkg_bytes(doc, collect_files(doc, fetcher))
 
 
 def find_plugin(docs, identifier):
@@ -344,8 +357,15 @@ def cmd_release(root, tag, output):
     package = pack_plugin(doc)
     destination = Path(output)
     destination.mkdir(parents=True, exist_ok=True)
-    asset = destination / f"{plugin_id}.zip"
+    asset = destination / f"{package_id(doc)}-{version}.nbtpkg"
     asset.write_bytes(package)
+    entry = {"id": package_id(doc), "name": doc["name"], "version": version,
+             "summary": doc["summary"], "tag": tag, "size": len(package),
+             "url": asset_url("spector15155/nbt-store-plugins", tag, asset.name),
+             "sha256": hashlib.sha256(package).hexdigest()}
+    if doc.get("packageId"):
+        entry["huId"] = doc["packageId"]
+    (destination / "index.json").write_text(json.dumps({"format": 1, "packages": [entry]}, indent=2) + "\n", encoding="utf-8")
     (destination / "title.txt").write_text(doc["name"] + "\n", encoding="utf-8")
     (destination / "asset-name.txt").write_text(asset.name + "\n", encoding="utf-8")
     write_release_notes(doc, package, destination / "NOTES.md")

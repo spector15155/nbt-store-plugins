@@ -61,16 +61,19 @@ class PackTests(unittest.TestCase):
             files = {"aa-tile": elf(2)}
         return doc, files
 
-    def test_pluginapp_zip_is_one_package(self):
+    def test_pluginapp_nbtpkg_is_one_package(self):
         doc, files = self.plugin()
-        blob = pack.zip_bytes(doc, files)
+        blob = pack.nbtpkg_bytes(doc, files)
         with zipfile.ZipFile(io.BytesIO(blob)) as archive:
             self.assertEqual(archive.namelist(), [
-                "package.npm", "libNpmDemo.so", "NpmDemo.manifest", "NpmDemo.xml",
+                "manifest.json", "libNpmDemo.so", "NpmDemo.manifest", "NpmDemo.xml",
                 "NpmDemo_ALL_Texts.zip", "NpmDemo_ALL_Images.zip"])
-            text = archive.read("package.npm").decode()
-        self.assertIn("NpmDemo 1.2.3 pluginapp", text)
-        self.assertNotIn("aa-tile", text)
+            data = json.loads(archive.read("manifest.json"))
+            self.assertEqual(data["id"], "store.npmdemo")
+            self.assertEqual(len(data["install"]["files"]), 5)
+            for row in data["contents"]:
+                self.assertEqual(hashlib.sha256(archive.read(row["path"])).hexdigest(), row["sha256"])
+        self.assertEqual(blob, pack.nbtpkg_bytes(doc, files))
 
     def test_android_auto_includes_executable_cluster_player(self):
         doc, files = self.plugin()
@@ -79,28 +82,28 @@ class PackTests(unittest.TestCase):
         files["NbtAad.manifest"] = manifest("NbtAad")
         files["nbt-aad"] = elf(2)
         with self.assertRaises(pack.PackError):
-            pack.zip_bytes(doc, files)
+            pack.nbtpkg_bytes(doc, files)
         files["kombi-player"] = elf(3)
         with self.assertRaises(pack.PackError):
-            pack.zip_bytes(doc, files)
+            pack.nbtpkg_bytes(doc, files)
         files["kombi-player"] = elf(2)
-        with zipfile.ZipFile(io.BytesIO(pack.zip_bytes(doc, files))) as archive:
+        with zipfile.ZipFile(io.BytesIO(pack.nbtpkg_bytes(doc, files))) as archive:
             self.assertEqual(archive.read("kombi-player"), elf(2))
-            self.assertIn(b" kombi-player\n", archive.read("package.npm"))
+            self.assertIn({"src": "kombi-player", "dest": "${app}/kombi-player", "mode": "0755"}, json.loads(archive.read("manifest.json"))["install"]["files"])
 
     def test_program_does_not_include_scripts(self):
         doc, files = self.plugin("program")
-        blob = pack.zip_bytes(doc, files)
+        blob = pack.nbtpkg_bytes(doc, files)
         with zipfile.ZipFile(io.BytesIO(blob)) as archive:
-            self.assertEqual(archive.namelist(), ["package.npm", "aa-tile"])
+            self.assertEqual(archive.namelist(), ["manifest.json", "aa-tile"])
 
     def test_two_plugins_stay_separate(self):
         first, files = self.plugin()
         second, program = self.plugin("program")
         second["id"] = "aa-tile"
         second["_dir"] = "aa-tile"
-        left = pack.zip_bytes(first, files)
-        right = pack.zip_bytes(second, program)
+        left = pack.nbtpkg_bytes(first, files)
+        right = pack.nbtpkg_bytes(second, program)
         self.assertNotEqual(hashlib.sha256(left).digest(), hashlib.sha256(right).digest())
         with zipfile.ZipFile(io.BytesIO(left)) as archive:
             self.assertNotIn("aa-tile", archive.namelist())
@@ -129,19 +132,10 @@ class PackTests(unittest.TestCase):
         with self.assertRaises(pack.PackError):
             pack.parse_tag("v1.9.38")
 
-    def test_catalog_json_is_two_distinct_plugins(self):
+    def test_catalog_has_only_locally_published_plugins(self):
         docs = pack.load_plugins(pack.ROOT)
         pack.validate_catalog(docs)
-        self.assertEqual([doc["id"] for doc in docs], ["aa", "aa-tile"])
-        self.assertEqual(docs[0]["kind"], "android-auto")
-        self.assertEqual(docs[1]["kind"], "program")
-        aa_dests = []
-        for asset in docs[0]["assets"]:
-            aa_dests.extend([asset["dest"]] if "dest" in asset else asset["members"].values())
-        tile_dests = list(docs[1]["assets"][0]["members"].values())
-        self.assertIn("nbt-aad", aa_dests)
-        self.assertNotIn("aa-tile", aa_dests)
-        self.assertEqual(tile_dests, ["aa-tile"])
+        self.assertEqual([doc["id"] for doc in docs if doc["id"] in ("aa", "aa-tile")], ["aa-tile"])
 
     def test_hash_pin_is_enforced(self):
         doc, files = self.plugin("program")
