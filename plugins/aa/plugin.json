@@ -1,25 +1,25 @@
 {
   "id": "aa",
   "name": "Android Auto",
-  "version": "1.9.38",
+  "version": "1.9.133",
   "kind": "android-auto",
   "packageId": "NbtAad",
   "license": "PolyForm-Noncommercial-1.0.0",
   "notice": "Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)",
-  "summary": "Native wireless Android Auto for NBT Evo: the daemon and the iDrive plugin from one upstream release.",
+  "summary": "Wireless Android Auto for NBT Evo. This Store package includes nbt-aad and the iDrive plugin. It does not install kombi-player, which is needed for instrument cluster graphics.",
   "upstream": {
     "repository": "Sq00ky/Supra-iDrive6-Android-Auto",
-    "tag": "brwsr-ap"
+    "tag": "v1.9.133"
   },
   "assets": [
     {
       "name": "nbt-aad",
-      "sha256": "dd7c32d8963cc3cd032eb23aa8de33a195ef3e6f5cfa4516003dc7a16626855d",
+      "sha256": "68008b704903f583b23a7824e6952d73bfb8633d2f119d30223f95656483f049",
       "dest": "nbt-aad"
     },
     {
       "name": "Releases.zip",
-      "sha256": "029d47019c14787b417d80703c5c3486512989e83d7e8df72363849cf0d71d32",
+      "sha256": "0adb825e9bfcfa291c80c67e0de11ed10d98bc412247059e6881cd569be76a42",
       "members": {
         "Releases/libNbtAad.so": "libNbtAad.so",
         "Releases/NbtAad.manifest": "NbtAad.manifest",

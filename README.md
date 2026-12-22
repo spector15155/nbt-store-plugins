@@ -6,8 +6,10 @@ This repository publishes the [plugin releases](https://github.com/spector15155/
 
 | Plugin | Store package | Upstream release |
 | --- | --- | --- |
-| [Android Auto](plugins/aa/plugin.json) | `aa.zip` contains `nbt-aad` and the iDrive PluginApp | [NBT-AAD · brwsr-ap](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto/releases/tag/brwsr-ap) |
+| [Android Auto](plugins/aa/plugin.json) | `aa.zip` contains `nbt-aad` and the iDrive PluginApp | [NBT-AAD · v1.9.133](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto/releases/tag/v1.9.133) |
 | [Android Auto tile](plugins/aa-tile/plugin.json) | `aa-tile.zip` contains the standalone tile program | [nbt-aa-tile · v5](https://github.com/deathwalker80/nbt-aa-tile/releases/tag/v5) |
+
+The Store package does not install or update `kombi-player`. Instrument cluster graphics require the matching player from the upstream Android Auto release.
 
 **The tile is a separate download.** The current head unit installer accepts the Android Auto package and PluginApps. It does not yet install standalone programs such as `aa-tile`.
 
@@ -24,7 +26,7 @@ This downloads the pinned assets, validates their contents and builds each packa
 ## Build one release locally
 
 ```sh
-python tools/pack.py release aa/v1.9.38 dist
+python tools/pack.py release aa/v1.9.133 dist
 ```
 
 The tag must match the ID and version in [the Android Auto manifest](plugins/aa/plugin.json). This example writes `aa.zip`, `NOTES.md`, `title.txt` and `asset-name.txt` under `dist/`. It does not publish anything.
