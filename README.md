@@ -6,12 +6,12 @@ This repository publishes the [plugin releases](https://github.com/spector15155/
 
 | Plugin | Store package | Upstream release |
 | --- | --- | --- |
-| [Android Auto](plugins/aa/plugin.json) | `aa.zip` contains `nbt-aad` and the iDrive PluginApp | [NBT-AAD · v1.9.133](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto/releases/tag/v1.9.133) |
+| [Android Auto](plugins/aa/plugin.json) | `aa.zip` contains `nbt-aad`, `kombi-player` and the iDrive PluginApp | [NBT-AAD · v1.9.133](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto/releases/tag/v1.9.133) |
 | [Android Auto tile](plugins/aa-tile/plugin.json) | `aa-tile.zip` contains the standalone tile program | [nbt-aa-tile · v5](https://github.com/deathwalker80/nbt-aa-tile/releases/tag/v5) |
 
-The Store package does not install or update `kombi-player`. Instrument cluster graphics require the matching player from the upstream Android Auto release.
+New Android Auto packages include both programs from the same upstream release. For the original six-file 1.9.133 archive, the Android client downloads and verifies the matching cluster player separately.
 
-**The tile is a separate download.** The current head unit installer accepts the Android Auto package and PluginApps. It does not yet install standalone programs such as `aa-tile`.
+**The tile is a separate download.** The Store installs the tile executable without boot scripts. Starting it automatically requires separate integration.
 
 ## Check the catalog
 

@@ -71,7 +71,7 @@ def expected_names(doc):
     if kind == "android-auto":
         identifier = "NbtAad"
         return ["nbt-aad", f"lib{identifier}.so", f"{identifier}.manifest", f"{identifier}.xml",
-                f"{identifier}_ALL_Texts.zip", f"{identifier}_ALL_Images.zip"]
+                f"{identifier}_ALL_Texts.zip", f"{identifier}_ALL_Images.zip", "kombi-player"]
     if kind == "pluginapp":
         identifier = doc.get("packageId")
         return [f"lib{identifier}.so", f"{identifier}.manifest", f"{identifier}.xml",
@@ -251,6 +251,7 @@ def check_files(doc, files):
     elf_kind(f"lib{identifier}.so", files[f"lib{identifier}.so"], False)
     if doc["kind"] == "android-auto":
         elf_kind("nbt-aad", files["nbt-aad"], True)
+        elf_kind("kombi-player", files["kombi-player"], True)
     check_pluginapp_files(identifier, files)
 
 

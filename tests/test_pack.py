@@ -72,6 +72,22 @@ class PackTests(unittest.TestCase):
         self.assertIn("NpmDemo 1.2.3 pluginapp", text)
         self.assertNotIn("aa-tile", text)
 
+    def test_android_auto_includes_executable_cluster_player(self):
+        doc, files = self.plugin()
+        doc.update(id="aa", kind="android-auto", packageId="NbtAad")
+        files = {name.replace("NpmDemo", "NbtAad"): data for name, data in files.items()}
+        files["NbtAad.manifest"] = manifest("NbtAad")
+        files["nbt-aad"] = elf(2)
+        with self.assertRaises(pack.PackError):
+            pack.zip_bytes(doc, files)
+        files["kombi-player"] = elf(3)
+        with self.assertRaises(pack.PackError):
+            pack.zip_bytes(doc, files)
+        files["kombi-player"] = elf(2)
+        with zipfile.ZipFile(io.BytesIO(pack.zip_bytes(doc, files))) as archive:
+            self.assertEqual(archive.read("kombi-player"), elf(2))
+            self.assertIn(b" kombi-player\n", archive.read("package.npm"))
+
     def test_program_does_not_include_scripts(self):
         doc, files = self.plugin("program")
         blob = pack.zip_bytes(doc, files)

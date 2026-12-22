@@ -6,7 +6,7 @@
   "packageId": "NbtAad",
   "license": "PolyForm-Noncommercial-1.0.0",
   "notice": "Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)",
-  "summary": "Wireless Android Auto for NBT Evo. This Store package includes nbt-aad and the iDrive plugin. It does not install kombi-player, which is needed for instrument cluster graphics.",
+  "summary": "Wireless Android Auto for NBT Evo with the iDrive plugin and kombi-player for cluster graphics.",
   "upstream": {
     "repository": "Sq00ky/Supra-iDrive6-Android-Auto",
     "tag": "v1.9.133"
@@ -27,6 +27,11 @@
         "Releases/NbtAad_ALL_Texts.zip": "NbtAad_ALL_Texts.zip",
         "Releases/NbtAad_ALL_Images.zip": "NbtAad_ALL_Images.zip"
       }
+    },
+    {
+      "name": "kombi-player",
+      "sha256": "42ee09f5bd98b5ba58a1fc153a8b4663c2be300763e1d5e700c91d38150f48d9",
+      "dest": "kombi-player"
     }
   ]
 }
