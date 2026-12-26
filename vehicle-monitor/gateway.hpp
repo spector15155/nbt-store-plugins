@@ -1,0 +1,50 @@
+#pragma once
+#include <ifaddrs.h>
+#include <net/if.h>
+
+namespace vm {
+// Only use vehicle interfaces. Addresses below are host byte order.
+struct Gateway {
+    unsigned local,mask,found;
+    bool conflict;
+    Gateway():local(0),mask(0),found(0),conflict(false){}
+    void consider(unsigned ip,unsigned netmask){
+        if(!netmask || netmask==0xffffffffu)return;
+        bool enet=(ip>>16)==0x0ade;
+        if(!enet && (local || (ip>>16)!=0xa9fe))return;
+        local=ip; mask=netmask;
+    }
+    void identifyNetwork(){
+        *this=Gateway();
+        ifaddrs *list=0;
+        if(getifaddrs(&list)!=0)return;
+        for(ifaddrs* p=list;p;p=p->ifa_next){
+            if(!p->ifa_addr || !p->ifa_netmask || p->ifa_addr->sa_family!=AF_INET ||
+               !(p->ifa_flags&IFF_UP) || !(p->ifa_flags&IFF_BROADCAST))continue;
+            consider(ntohl(((sockaddr_in*)p->ifa_addr)->sin_addr.s_addr),
+                     ntohl(((sockaddr_in*)p->ifa_netmask)->sin_addr.s_addr));
+        }
+        freeifaddrs(list);
+    }
+    unsigned fallback() const {
+        if((local>>16)==0x0ade){
+            unsigned ip=0x0ade7d60u; // Observed ENET gateway 10.222.125.96
+            return local!=ip && ((ip^local)&mask)==0 ? ip:0;
+        }
+        return 0xa9fe1503u;
+    }
+    void reply(unsigned ip,const unsigned char* p,unsigned n){
+        if(!local || ip==local || ((ip^local)&mask) || ip==(local|~mask) ||
+           ip==(local&mask) || n<15 || p[0] || p[1] || unsigned(p[2]*256+p[3])!=n-6 ||
+           p[4]!=0 || (p[5]!=0x11 && p[5]!=0x12))return;
+        for(unsigned i=6;i+9<=n;i++){
+            if(memcmp(p+i,"DIAGADR10",9)!=0)continue;
+            if(i+9<n && p[i+9]>='0' && p[i+9]<='9')continue;
+            if(found && found!=ip)conflict=true;
+            found=ip;
+            break;
+        }
+    }
+    unsigned target() const { return conflict?0:found?found:fallback(); }
+};
+}

@@ -1,6 +1,6 @@
-# Vehicle Monitor
+# Vehicle Data
 
-Install the .nbtpkg from NBT Store, then open **My Vehicle → Vehicle Monitor** in iDrive. The firmware determines its position in that menu. The screen follows the iDrive language and uses English for locales other than Russian. Use the controller to select a tab. Check compatibility while parked. This first build targets a wide 1280 Г— 480 NBT Evo display. The release includes a preview with example values. The car supplies the actual readings and renders the controls.
+Install the .nbtpkg from NBT Store, then open **My Vehicle → Vehicle Data** in iDrive. The firmware determines its position in that menu. The screen follows the iDrive language and uses English for locales other than Russian. Use the controller to select a tab. Check compatibility while parked. This build targets a wide 1280 x 480 NBT Evo display. The release includes a preview with example values. The car supplies the actual readings and renders the controls.
 
 | View | Readings |
 | --- | --- |
@@ -9,9 +9,11 @@ Install the .nbtpkg from NBT Store, then open **My Vehicle → Vehicle Monitor**
 | G-Force | Estimated longitudinal acceleration, peak acceleration and braking, road speed |
 | Vehicle | Fuel level, control module voltage, fuel rate, atmospheric pressure, air flow, road speed |
 
-The app reads the local HSFZ gateway at 169.254.21.3 on TCP 6801. It uses standard OBD current data and a transmission temperature read for compatible gearboxes. Cars with different gateway addresses, unsupported parameters or different temperature encodings may show missing or incorrect readings. A dash means no current value. Compare readings against the car before relying on them.
+The app sends one HSFZ identification request on the vehicle network when a view opens. It uses TCP 6801 for readings. If identification gets no response, it tries 10.222.125.96 on the matching ENET subnet or 169.254.21.3 on link-local. It does not choose between multiple responding gateways. It uses standard OBD current data and a transmission temperature read for compatible gearboxes. Cars with different gateway addresses, unsupported parameters or different temperature encodings may show missing or incorrect readings. A dash means no current value. Compare readings against the car before relying on them.
 
 The connection closes when the screen loses focus. Leave the screen before using diagnostic or programming tools. Peak values reset when you leave the tab or reconnect. Acceleration is an estimate from changes in reported speed over about half a second. Speed quantization, reverse travel and delayed samples affect the result. There is no lateral acceleration, pitch or roll sensor input in this version.
+
+If the instruments stay blank, check the message below the gauges. It distinguishes an unreachable gateway, a silent control unit and rejected data requests. The Russian menu title is **Параметры автомобиля**.
 
 ## Build
 

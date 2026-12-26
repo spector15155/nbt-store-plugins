@@ -75,7 +75,9 @@ void render(Time now,bool force){
             lastBar[i]=bar;
         }
     }
-    int status=count?(page==2?75:2+page):(linkState.fd<0 && linkState.next?73:74);
+    int status=count?(page==2?75:2+page):
+        linkState.gateway.conflict?76:linkState.rejected>=3?77:linkState.misses>=3?78:
+        linkState.fd<0 && linkState.next?73:74;
     if(force || lastStatus!=status){
         app->updateModel(60,bmw::TextID(status));
         lastStatus=status;
@@ -159,5 +161,5 @@ struct Info {
     bmw::PluginApp* (*create)(bmw::IDispatcher&,const char*,const bmw::Bundle&,const bmw::Bundle&);
     void (*destroy)(void*);
 };
-__attribute__((visibility("default"))) Info pluginAppInfo={1,0,"Vehicle Monitor","NBT Store",1,&create,&destroy};
+__attribute__((visibility("default"))) Info pluginAppInfo={1,0,"Vehicle Data","NBT Store",1,&create,&destroy};
 }

@@ -18,7 +18,7 @@ import json
 import hashlib
 
 NAME = "NpmVehicleMonitor"
-DOC = dict(id="vehicle-monitor", name="Vehicle Monitor", version="0.1.1",
+DOC = dict(id="vehicle-monitor", name="Vehicle Data", version="0.1.2",
            kind="pluginapp", packageId=NAME)
 PAGES = strings_vm.TABS
 
@@ -71,7 +71,7 @@ def layout():
     ET.SubElement(models, "textIdModel", id="3", textId="1")
     ET.SubElement(models, "imageIdModel", id="4", imageId="57000")
     ET.SubElement(models, "raPreviewModel", id="13", modelType="StatePreview", previewState="10")
-    state = ET.SubElement(ET.SubElement(app, "hmiStates"), "hmiState", id="10", text=DOC["name"])
+    state = ET.SubElement(ET.SubElement(app, "hmiStates"), "hmiState", id="10", textModel="3", text=DOC["name"])
     body = ET.SubElement(state, "components")
 
     def place(tag, idx, x, y, w, h, **attrs):

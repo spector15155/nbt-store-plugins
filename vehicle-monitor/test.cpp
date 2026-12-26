@@ -4,6 +4,19 @@
 using namespace vm;
 
 int main(){
+    Gateway g;
+    g.consider(0xa9fe0123u,0xffff0000u);
+    assert(g.target()==0xa9fe1503u);
+    g.consider(0x0ade7da4u,0xffffff00u);
+    assert(g.target()==0x0ade7d60u);
+    const unsigned char identity[]={0,0,0,9,0,0x11,'D','I','A','G','A','D','R','1','0'};
+    g.reply(0x0ade7e61u,identity,sizeof identity);
+    g.reply(0x0ade7d61u,identity,sizeof identity-1);
+    assert(!g.found);
+    g.reply(0x0ade7d61u,identity,sizeof identity);
+    assert(g.target()==0x0ade7d61u);
+    g.reply(0x0ade7d62u,identity,sizeof identity);
+    assert(!g.target() && g.conflict);
     for(int page=0;page<4;page++){
         for(int i=0;i<6;i++){
             Signal id=pages[page][i];

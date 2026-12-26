@@ -24,7 +24,10 @@ ROWS = [
 
 def strings(ru):
     tabs = RU_TABS if ru else TABS
-    result = {1:'Vehicle Monitor', 70:'Торможение' if ru else 'Braking',
+    result = {1:'Параметры автомобиля' if ru else 'Vehicle Data', 70:'Торможение' if ru else 'Braking',
+              76:'Найдено несколько шлюзов' if ru else 'Multiple vehicle gateways found',
+              77:'Блок не поддерживает запрошенные данные' if ru else 'Requested data rejected by the control unit',
+              78:'Нет ответа от блока управления' if ru else 'No response from the control unit',
               71:'Разгон' if ru else 'Acceleration',
               73:'Нет связи со шлюзом' if ru else 'Gateway unavailable',
               74:'Ожидание данных автомобиля' if ru else 'Waiting for vehicle data',
