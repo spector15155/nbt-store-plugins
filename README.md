@@ -1,8 +1,10 @@
 # NBT Store plugins
 
-This repository publishes the [plugin releases](https://github.com/spector15155/nbt-store-plugins/releases) that appear in NBT Store for Android. Each [plugin manifest](plugins/) selects files from a specific upstream release and pins the download by SHA-256. The packer uses the original binaries without recompiling them.
+This repository publishes the [plugin releases](https://github.com/spector15155/nbt-store-plugins/releases) that appear in NBT Store for Android. Vehicle Monitor builds from source. For upstream packages, each [plugin manifest](plugins/) pins the download by SHA-256.
 
 ## Available packages
+
+[Vehicle Monitor](vehicle-monitor/) displays engine data, temperatures, estimated longitudinal acceleration and vehicle readings on the head unit.
 
 [Android Auto tile](plugins/aa-tile/plugin.json) installs the tile executable without boot scripts. Android Auto itself is distributed by [Sq00ky](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto/releases) and is a separate built-in source on Android.
 

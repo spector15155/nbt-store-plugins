@@ -1,0 +1,30 @@
+# Vehicle Monitor
+
+Install the .nbtpkg from NBT Store, then open Vehicle Monitor in iDrive. Use the controller to select a tab. Check compatibility while parked. This first build targets a wide 1280 × 480 NBT Evo display. The release includes a preview with example values. The car supplies the actual readings and renders the controls.
+
+| View | Readings |
+| --- | --- |
+| Sport | Road speed, RPM, accelerator pedal, throttle position, engine load, manifold pressure |
+| Temperatures | Engine oil, coolant, transmission, intake air, outside air |
+| G-Force | Estimated longitudinal acceleration, peak acceleration and braking, road speed |
+| Vehicle | Fuel level, control module voltage, fuel rate, atmospheric pressure, air flow, road speed |
+
+The app reads the local HSFZ gateway at 169.254.21.3 on TCP 6801. It uses standard OBD current data and a transmission temperature read for compatible gearboxes. Cars with different gateway addresses, unsupported parameters or different temperature encodings may show missing or incorrect readings. A dash means no current value. Compare readings against the car before relying on them.
+
+The connection closes when the screen loses focus. Leave the screen before using diagnostic or programming tools. Peak values reset when you leave the tab or reconnect. Acceleration is an estimate from changes in reported speed over about half a second. Speed quantization, reverse travel and delayed samples affect the result. There is no lateral acceleration, pitch or roll sensor input in this version.
+
+## Build
+
+Use Python 3.10+, Pillow, Segoe UI and QNX SDP 6.5 on Windows. The default SDK location is C:/QNX650. Set QNX_SDK for a different path. Set VM_FONT and VM_BOLD to supply alternative TrueType fonts.
+
+From the repository root run `python vehicle-monitor/build.py`, followed by `python vehicle-monitor/design.py`. The output in `dist/vehicle-monitor` contains the package, catalog index, preview and local library. Publish only the package, index and preview under vehicle-monitor/vX.Y.Z matching the version in build.py. The release workflow for upstream binaries skips these tags.
+
+On Linux, run `g++ -std=c++98 -Wall -Wextra vehicle-monitor/test.cpp -o /tmp/vm-test && /tmp/vm-test`. Tests use a local socket pair.
+
+## Credits
+
+The PluginApp bridge follows [NBT Plugin Manager](https://github.com/spector15155/nbt-plugin-manager). [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck) informed the gateway and RHMI layout choices. [AAIdrive](https://github.com/BimmerGestalt/AAIdrive) inspired the telemetry views.
+
+Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md)

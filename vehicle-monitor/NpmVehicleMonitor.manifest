@@ -1,0 +1,16 @@
+<plugin>
+  <name>NpmVehicleMonitor</name>
+  <type>App</type>
+  <file>{pluginDir}/NpmVehicleMonitor</file>
+  <config>
+    <autoStart>no</autoStart>
+    <dependencies>
+      <pluginAppConnector><type>Etch</type><id>211</id><asyncCallbacks>yes</asyncCallbacks></pluginAppConnector>
+    </dependencies>
+    <parameters>
+      <DescFile>{pluginDir}/NpmVehicleMonitor.xml</DescFile>
+      <TextDBFile>{pluginDir}/NpmVehicleMonitor_ALL_Texts.zip</TextDBFile>
+      <ImageDBFile>{pluginDir}/NpmVehicleMonitor_ALL_Images.zip</ImageDBFile>
+    </parameters>
+  </config>
+</plugin>

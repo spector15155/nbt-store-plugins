@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "**"
+      - "!vehicle-monitor/**"  # Built with the local QNX SDK
 
 permissions:
   contents: write
