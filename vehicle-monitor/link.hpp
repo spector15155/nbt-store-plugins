@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <errno.h>
 #include "gateway.hpp"
+#include "local_speed.hpp"
 
 namespace vm {
 // One non-blocking socket per visible view. Only the fixed read list below
@@ -18,16 +19,34 @@ struct Link {
     bool connecting,identifying,identified;
     unsigned misses,rejected;
     unsigned cursor, used;
+    LocalSpeed local;
+    Signal reads[6];
+    unsigned total,group;
+    bool single;
+    Time cycle;
+    Samples display;
     unsigned char buffer[1030];
     Signal pending;
     Time deadline,next;
+    bool unsupported[Count];
+    static unsigned interval(int page){return page==2?200:page==0?250:1000;}
     Samples samples;
-    Link():fd(-1),connecting(false),identifying(false),identified(false),misses(0),rejected(0),cursor(0),used(0),pending(Count),deadline(0),next(0){}
+    Link():fd(-1),connecting(false),identifying(false),identified(false),misses(0),rejected(0),cursor(0),used(0),total(0),group(0),single(false),cycle(0),pending(Count),deadline(0),next(0){memset(unsupported,0,sizeof unsupported);}
     void reset(Time retry=0){
         if(fd>=0) close(fd);
         fd=-1; connecting=false; identifying=false; pending=Count; cursor=used=0;
-        if(!retry){identified=false;misses=rejected=0;gateway=Gateway();}
-        next=retry; samples.clear();
+        total=group=0;
+        if(!retry){single=false;local.stop();display.clear();memset(unsupported,0,sizeof unsupported);identified=false;misses=rejected=0;gateway=Gateway();}
+        next=retry; if(!retry)samples.clear();
+    }
+    void switchPage(int page){
+        if(page==1)local.stop();
+        if(fd>=0 && (!identifying && (pending!=Count || connecting))){close(fd);fd=-1;connecting=false;}
+        pending=Count;cursor=total=group=used=0;single=false;next=0;
+        misses=rejected=0;memset(unsupported,0,sizeof unsupported);
+        samples.since=0;
+        for(int i=Accel;i<Count;i++){samples.stamp[i]=0;samples.value[i]=0;}
+        display=samples;
     }
     bool beginIdentification(Time now){
         identified=true;
@@ -71,33 +90,58 @@ struct Link {
         deadline=now+1200;
         return !connecting || errno==EINPROGRESS;
     }
-    bool sendRead(Signal s){
-        unsigned char req[]={0,0,0,4,0,1,0xf4,0x12,1,(unsigned char)fields[s].pid,0};
-        int size=10;
-        if(s==Transmission){
-            req[3]=5; req[7]=0x18; req[8]=0x22; req[9]=0xda; req[10]=0x12;
-            size=11;
+    bool sendRead(){
+        pending=reads[cursor];
+        group=1;
+        unsigned char req[15]={0,0,0,4,0,1,0xf4,0x12,1};
+        if(pending==Transmission){
+            req[3]=5;req[7]=0x18;req[8]=0x22;req[9]=0xda;req[10]=0x12;
+        }else{
+            if(!single)while(cursor+group<total && reads[cursor+group]!=Transmission)++group;
+            req[3]=3+group;
+            for(unsigned i=0;i<group;i++)req[9+i]=(unsigned char)fields[reads[cursor+i]].pid;
         }
+        int size=6+req[3];
         return send(fd,req,size,MSG_NOSIGNAL)==size;
     }
+    void complete(){
+        cursor+=group;group=0;pending=Count;
+        if(cursor==total)display=samples;
+    }
+    void split(Time now){
+        single=true;group=0;pending=Count;next=now+120;
+    }
     void consume(const unsigned char* p,unsigned n,Time now){
-        if(pending==Count || n<4 || p[1]!=0xf4) return;
+        if(pending==Count || n<4 || p[1]!=0xf4)return;
         bool trans=pending==Transmission;
-        if(p[0]!=(trans?0x18:0x12)) return;
+        if(p[0]!=(trans?0x18:0x12))return;
         if(p[2]==0x7f && n==5 && p[3]==(trans?0x22:1)){
-            if(p[4]!=0x78){ ++rejected; samples.stamp[pending]=0; pending=Count; }
-            return;
+            if(p[4]==0x78)return;
+            if(group>1){split(now);return;}
+            if(p[4]==0x11 || p[4]==0x12 || p[4]==0x31)unsupported[pending]=true;
+            ++rejected;samples.stamp[pending]=0;complete();return;
         }
         if(trans ? (n<5 || p[2]!=0x62 || p[3]!=0xda || p[4]!=0x12)
-                 : (p[2]!=0x41 || p[3]!=fields[pending].pid)) return;
-        unsigned offset=trans?5:4;
-        double v;
-        if(decode(pending,p+offset,n-offset,v)){
-            misses=rejected=0;
-            samples.set(pending,v,now);
+                 : (p[2]!=0x41 || p[3]!=fields[pending].pid))return;
+        Samples staged=samples;
+        unsigned at=trans?5:3;
+        for(unsigned i=0;i<group;i++){
+            Signal id=reads[cursor+i];
+            unsigned size=(id==Transmission || id==Rpm || id==Voltage || id==Air || id==Flow)?2:1;
+            if(!trans && i && at<n && p[at]==0x41)++at;
+            if((!trans && (at>=n || p[at++]!=fields[id].pid)) || at+size>n){
+                if(group>1)split(now);
+                return;
+            }
+            double value;
+            if(id!=Speed || !local.fresh(now)){
+                if(decode(id,p+at,size,value))staged.set(id,value,now);
+                else staged.stamp[id]=0;
+            }
+            at+=size;
         }
-        else samples.stamp[pending]=0;
-        pending=Count;
+        if(at!=n){if(group>1)split(now);return;}
+        samples=staged;misses=rejected=0;complete();
     }
     bool receive(Time now){
         int n=recv(fd,buffer+used,sizeof(buffer)-used,0);
@@ -120,7 +164,20 @@ struct Link {
         return true;
     }
     bool step(int page,Time now){
+        if(page!=1){
+            if(!local.attempted)local.start(now);
+            local.readLatest(now);
+            if(local.fresh(now) && local.stamp!=samples.stamp[Speed]){
+                samples.set(Speed,local.raw/64.0,local.stamp);
+                if(page==2 || cursor==total)display=samples;
+            }
+        }
         if(identifying)return identify(now);
+        if(page==2 && (local.fresh(now) || local.waiting(now))){
+            if(fd>=0){close(fd);fd=-1;connecting=false;}
+            pending=Count;cursor=total=group=used=0;
+            return true;
+        }
         if(fd<0) return now<next || (identified?openSocket(now):beginIdentification(now));
         if(connecting){
             fd_set out; FD_ZERO(&out); FD_SET(fd,&out); timeval tv={0,0};
@@ -133,14 +190,29 @@ struct Link {
         if(!receive(now)) return false;
         if(pending!=Count){
             if(now<deadline) return true;
-            samples.stamp[pending]=0; pending=Count;
+            if(group>1){split(now);return true;}
+            samples.stamp[pending]=0;complete();
             if(++misses%6==0)return false;
         }
-        if(now<next) return true;
-        do {pending=pages[page][cursor++%6];} while(pending>=Accel);
-        next=now+(page==2?120:page==0?160:550);
-        deadline=now+600;
-        return sendRead(pending);
+        if(now<next)return true;
+        if(cursor==total){
+            if(page!=1 && local.waiting(now))return true;
+            cycle=now;cursor=total=0;
+            for(unsigned i=0;i<6;i++){
+                Signal id=pages[page][i];
+                if(id>=Accel || id==Transmission || unsupported[id] || (id==Speed && local.fresh(now)))continue;
+                reads[total++]=id;
+            }
+            if(page==1 && !unsupported[Transmission])reads[total++]=Transmission;
+            if(!total){rejected=6;next=now+1000;return true;}
+        }
+        if(!sendRead())return false;
+        // First pass fills the view promptly. Subsequent grouped reads are
+        // paced per page. Single-PID fallback never pipelines requests.
+        next=now+(single?200:120);
+        if(cursor+group==total && next<cycle+interval(page))next=cycle+interval(page);
+        deadline=now+450;
+        return true;
     }
 };
 }

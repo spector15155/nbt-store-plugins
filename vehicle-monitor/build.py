@@ -18,7 +18,7 @@ import json
 import hashlib
 
 NAME = "NpmVehicleMonitor"
-DOC = dict(id="vehicle-monitor", name="Vehicle Data", version="0.1.2",
+DOC = dict(id="vehicle-monitor", name="Vehicle Data", version="0.2.0",
            kind="pluginapp", packageId=NAME)
 PAGES = strings_vm.TABS
 
@@ -96,17 +96,17 @@ def layout():
     for i in range(6):
         x, y = 18+388*(i % 3), 68+154*(i // 3)
         ET.SubElement(models, "raDataModel", id=str(40+i))
-        ET.SubElement(models, "raDataModel", id=str(30+i))
-        ET.SubElement(models, "raDataModel", id=str(80+i))
+        ET.SubElement(models, "textIdModel", id=str(30+i), textId=str(10+i))
+        ET.SubElement(models, "textIdModel", id=str(80+i), textId=str(40+i))
         place("label", 330+i, x+146, y+21, 239, 48, model=str(30+i))
         place("label", 340+i, x+146, y+70, 111, 58, model=str(40+i))
         place("label", 380+i, x+259, y+70, 127, 58, model=str(80+i))
         ET.SubElement(models, "imageIdModel", id=str(50+i), imageId="57151")
         place("image", 350+i, x+13, y+18, 120, 120, model=str(50+i))
-    ET.SubElement(models, "raDataModel", id="60")
+    ET.SubElement(models, "textIdModel", id="60", textId="6")
     place("label", 360, 44, 380, 1100, 48, model="60")
     for i, x in enumerate((430, 946)):
-        ET.SubElement(models, "raDataModel", id=str(90+i))
+        ET.SubElement(models, "textIdModel", id=str(90+i), textId="6")
         place("label", 390+i, x, 239, 230, 48, model=str(90+i))
     ET.indent(root)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

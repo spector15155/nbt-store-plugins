@@ -30,12 +30,12 @@ void stop(){
     linkState.reset();
 }
 void render(Time now,bool force){
-    const Samples& data=linkState.samples;
+    const Samples& data=linkState.display;
     unsigned count=0;
     if(force){
         for(int i=0;i<2;i++){
             if(page==2) app->updateModel(90+i,bmw::TextID(70+i));
-            else app->updateModel(90+i,"");
+            else app->updateModel(90+i,bmw::TextID(6));
         }
         app->updateModel(70,bmw::ImageID(57010+page));
         app->updateModel(71,bmw::ImageID(page==2?57351:57002));
@@ -46,8 +46,8 @@ void render(Time now,bool force){
         if(force){
             unsigned slot=page*6+i;
             if(blank){
-                app->updateModel(30+i,"");
-                app->updateModel(80+i,"");
+                app->updateModel(30+i,bmw::TextID(6));
+                app->updateModel(80+i,bmw::TextID(6));
             } else {
                 app->updateModel(30+i,bmw::TextID(10+slot));
                 app->updateModel(80+i,bmw::TextID(40+slot));
@@ -85,7 +85,7 @@ void render(Time now,bool force){
 }
 void schedule(){
     if(!queued && visible && app){
-        app->post(reinterpret_cast<bmw::Runnable*>(&runner),page==0 || page==2 ? 60 : 100);
+        app->post(reinterpret_cast<bmw::Runnable*>(&runner),linkState.pending!=Count || linkState.connecting ? 40 : 80);
         queued=true;
     }
 }
@@ -109,7 +109,7 @@ bool change(void* context,const bmw::Parcel&) try {
     if(!app) return false;
     int tab=*static_cast<int*>(context);
     if(tab!=page){
-        page=tab; linkState.reset(); render(nowMs(),true);
+        page=tab; linkState.switchPage(page); render(nowMs(),true);
     }
     schedule();
     return true;
