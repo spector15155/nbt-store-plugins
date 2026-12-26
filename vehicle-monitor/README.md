@@ -25,7 +25,7 @@ On Linux, run `g++ -std=c++98 -Wall -Wextra vehicle-monitor/test.cpp -o /tmp/vm-
 
 ## Credits
 
-The PluginApp bridge follows [NBT Plugin Manager](https://github.com/spector15155/nbt-plugin-manager). [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck) informed the gateway and RHMI layout choices. [AAIdrive](https://github.com/BimmerGestalt/AAIdrive) inspired the telemetry views.
+The PluginApp bridge follows [NBT Store Manager](https://github.com/spector15155/nbt-store-manager). [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck) informed the gateway and RHMI layout choices. [AAIdrive](https://github.com/BimmerGestalt/AAIdrive) inspired the telemetry views.
 
 Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)
 
