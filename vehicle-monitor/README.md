@@ -1,6 +1,6 @@
 # Vehicle Monitor
 
-Install the .nbtpkg from NBT Store, then open Vehicle Monitor in iDrive. Use the controller to select a tab. Check compatibility while parked. This first build targets a wide 1280 × 480 NBT Evo display. The release includes a preview with example values. The car supplies the actual readings and renders the controls.
+Install the .nbtpkg from NBT Store, then open **My Vehicle → Vehicle Monitor** in iDrive. The firmware determines its position in that menu. The screen follows the iDrive language and uses English for locales other than Russian. Use the controller to select a tab. Check compatibility while parked. This first build targets a wide 1280 Г— 480 NBT Evo display. The release includes a preview with example values. The car supplies the actual readings and renders the controls.
 
 | View | Readings |
 | --- | --- |
@@ -17,7 +17,7 @@ The connection closes when the screen loses focus. Leave the screen before using
 
 Use Python 3.10+, Pillow, Segoe UI and QNX SDP 6.5 on Windows. The default SDK location is C:/QNX650. Set QNX_SDK for a different path. Set VM_FONT and VM_BOLD to supply alternative TrueType fonts.
 
-From the repository root run `python vehicle-monitor/build.py`, followed by `python vehicle-monitor/design.py`. The output in `dist/vehicle-monitor` contains the package, catalog index, preview and local library. Publish only the package, index and preview under vehicle-monitor/vX.Y.Z matching the version in build.py. The release workflow for upstream binaries skips these tags.
+From the repository root run `python vehicle-monitor/build.py`, followed by `python vehicle-monitor/design.py`. The output in `dist/vehicle-monitor` contains the package, catalog index, preview and local library. Publish only the package, index and both previews under vehicle-monitor/vX.Y.Z matching the version in build.py. The release workflow for upstream binaries skips these tags.
 
 On Linux, run `g++ -std=c++98 -Wall -Wextra vehicle-monitor/test.cpp -o /tmp/vm-test && /tmp/vm-test`. Tests use a local socket pair.
 

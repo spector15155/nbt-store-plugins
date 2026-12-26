@@ -17,7 +17,8 @@ struct Runner { void** vptr; } runner;
 bool visible, queued;
 int page, tabs[]={0,1,2,3};
 int lastBar[6];
-char lastValue[6][48], lastStatus[120];
+char lastValue[6][48];
+int lastStatus;
 
 Time nowMs(){
     timespec t;
@@ -32,12 +33,26 @@ void render(Time now,bool force){
     const Samples& data=linkState.samples;
     unsigned count=0;
     if(force){
+        for(int i=0;i<2;i++){
+            if(page==2) app->updateModel(90+i,bmw::TextID(70+i));
+            else app->updateModel(90+i,"");
+        }
         app->updateModel(70,bmw::ImageID(57010+page));
         app->updateModel(71,bmw::ImageID(page==2?57351:57002));
     }
     for(int i=0;i<6;i++){
         Signal id=pages[page][i];
         bool blank=id==Count;
+        if(force){
+            unsigned slot=page*6+i;
+            if(blank){
+                app->updateModel(30+i,"");
+                app->updateModel(80+i,"");
+            } else {
+                app->updateModel(30+i,bmw::TextID(10+slot));
+                app->updateModel(80+i,bmw::TextID(40+slot));
+            }
+        }
         char value[48]="--";
         int bar=blank ? 57001 : 57151;
         if(blank) value[0]=0;
@@ -60,13 +75,10 @@ void render(Time now,bool force){
             lastBar[i]=bar;
         }
     }
-    char status[120];
-    const char* message=count?"":linkState.fd<0 && linkState.next?
-        "   /   Gateway unavailable":"   /   Waiting for vehicle data";
-    snprintf(status,sizeof status,"%s%s",titles[page],message);
-    if(force || strcmp(lastStatus,status)){
-        app->updateModel(60,status);
-        strcpy(lastStatus,status);
+    int status=count?(page==2?75:2+page):(linkState.fd<0 && linkState.next?73:74);
+    if(force || lastStatus!=status){
+        app->updateModel(60,bmw::TextID(status));
+        lastStatus=status;
     }
 }
 void schedule(){

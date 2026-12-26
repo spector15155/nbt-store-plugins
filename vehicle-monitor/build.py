@@ -13,13 +13,14 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent / "tools"))
 import pack
 import design
+import strings_vm
 import json
 import hashlib
 
 NAME = "NpmVehicleMonitor"
-DOC = dict(id="vehicle-monitor", name="Vehicle Monitor", version="0.1.0",
+DOC = dict(id="vehicle-monitor", name="Vehicle Monitor", version="0.1.1",
            kind="pluginapp", packageId=NAME)
-PAGES = ["Sport", "Temperatures", "G-Force", "Vehicle"]
+PAGES = strings_vm.TABS
 
 
 def archive(entries):
@@ -60,10 +61,10 @@ def images():
 
 def layout():
     root = ET.Element("pluginApps")
-    app = ET.SubElement(root, "pluginApp", applicationType="Custom", applicationWeight="191",
-                        entryButtonFocusID="32753", insertAfterFocusID="2270",
-                        insertStateID="20", text=DOC["name"])
-    ET.SubElement(app, "entryButton", action="5", id="1", model="3", imageModel="4", previewModel="13")
+    app = ET.SubElement(root, "pluginApp", applicationType="VehicleInformation",
+                        applicationWeight="191", text=DOC["name"])
+    entry = ET.SubElement(app, "entryButton", action="5", id="1", model="3", imageModel="4", previewModel="13")
+    ET.SubElement(ET.SubElement(entry, "properties"), "property", id="23", value="2")
     actions = ET.SubElement(app, "actions")
     ET.SubElement(actions, "hmiAction", id="5", target="10")
     models = ET.SubElement(app, "models")
@@ -95,11 +96,18 @@ def layout():
     for i in range(6):
         x, y = 18+388*(i % 3), 68+154*(i // 3)
         ET.SubElement(models, "raDataModel", id=str(40+i))
-        place("label", 340+i, x+146, y+65, 238, 58, model=str(40+i))
+        ET.SubElement(models, "raDataModel", id=str(30+i))
+        ET.SubElement(models, "raDataModel", id=str(80+i))
+        place("label", 330+i, x+146, y+21, 239, 48, model=str(30+i))
+        place("label", 340+i, x+146, y+70, 111, 58, model=str(40+i))
+        place("label", 380+i, x+259, y+70, 127, 58, model=str(80+i))
         ET.SubElement(models, "imageIdModel", id=str(50+i), imageId="57151")
         place("image", 350+i, x+13, y+18, 120, 120, model=str(50+i))
     ET.SubElement(models, "raDataModel", id="60")
     place("label", 360, 44, 380, 1100, 48, model="60")
+    for i, x in enumerate((430, 946)):
+        ET.SubElement(models, "raDataModel", id=str(90+i))
+        place("label", 390+i, x, 239, 230, 48, model=str(90+i))
     ET.indent(root)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
@@ -116,12 +124,9 @@ def build():
                     "-D_QNX_SOURCE", "-march=armv7-a", "-mfpu=vfpv3", "-mfloat-abi=softfp",
                     "-fPIC", "-shared", "-Wl,-soname,"+lib.name, "-Wl,--allow-shlib-undefined",
                     "-o", lib, "monitor.cpp", "-lsocket", "-lang-c++"], cwd=ROOT, env=env, check=True)
-    texts = [DOC["name"]] + PAGES
-    labels = "".join(f"{i}={s}\n" for i, s in enumerate(texts, 1))
     files = {lib.name: lib.read_bytes(), NAME+".xml": layout(),
              NAME+".manifest": (ROOT/"NpmVehicleMonitor.manifest").read_bytes(),
-             NAME+"_ALL_Texts.zip": archive({lang+".txt": f"100000={lang}\n{labels}".encode()
-                                            for lang in ("en-UK", "en-US", "de", "ru", "fr", "it", "es-ES")}),
+             NAME+"_ALL_Texts.zip": archive(strings_vm.resources()),
              NAME+"_ALL_Images.zip": images()}
     package = dest / f"{pack.package_id(DOC)}-{DOC['version']}.nbtpkg"
     package.write_bytes(pack.nbtpkg_bytes(DOC, files))

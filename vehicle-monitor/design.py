@@ -4,13 +4,7 @@ from math import sin, cos, radians
 from pathlib import Path
 import os
 
-TABS = ['Sport', 'Temperatures', 'G-Force', 'Vehicle']
-LABELS = [
-    ['Speed','Engine speed','Accelerator','Throttle','Engine load','Manifold'],
-    ['Oil','Coolant','Transmission','Intake air','Outside',''],
-    ['Longitudinal','Peak acceleration','Peak braking','Speed','',''],
-    ['Fuel level','Module voltage','Fuel rate','Air pressure','Air flow','Speed']
-]
+from strings_vm import strings
 ACCENT = '#ff873b'
 WHITE = '#f4f6fa'
 MUTED = '#b7c3d1'
@@ -58,16 +52,14 @@ def face(page):
         d.line((x,25,x,130),'#303741')
         if page!=2 or x==388:
             d.line((x,178,x,282),'#303741')
-    for i,title in enumerate(LABELS[page]):
-        x,y=388*(i%3),154*(i//3)
-        if title:
-            d.text((x+146,y+32),title,font=font(24),fill=MUTED)
     if page==1:
-        d.text((820,190),'°C',font=font(54,True),fill=ACCENT)
-        d.text((915,214),'Celsius',font=font(25),fill=MUTED)
+        d.rounded_rectangle((909,190,927,247),radius=9,outline=WHITE,width=3)
+        d.ellipse((901,234,935,268),fill=WHITE)
+        d.ellipse((905,238,931,264),fill=ACCENT)
+        d.rectangle((914,208,922,246),fill=ACCENT)
+        d.text((956,185),'°C',font=font(54,True),fill=WHITE)
     if page==2:
-        for x,t in ((414,'Braking'),(729,'0 g'),(981,'Acceleration')):
-            d.text((x,185),t,font=font(21),fill=MUTED)
+        d.text((754,185),'0 g',font=font(21),fill=MUTED)
     return im
 
 
@@ -82,7 +74,8 @@ def strip(level):
     return im
 
 
-def preview(dest):
+def preview(dest,ru=False):
+    text=strings(ru)
     examples=[['82 km/h','3240 rpm','44 %','39 %','64 %','128 kPa'],
               ['98 °C','93 °C','81 °C','35 °C','17 °C',''],
               ['+0.32 g','0.56 g','0.74 g','82 km/h','',''],
@@ -92,7 +85,8 @@ def preview(dest):
     d=ImageDraw.Draw(sheet)
     for page in range(4):
         y=480*page
-        for i,title in enumerate(TABS):
+        for i in range(4):
+            title=text[2+i]
             d.text((163+291*i,y+37),title,font=font(29,True),anchor='mm',
                    fill=ACCENT if page==i else WHITE)
         sheet.paste(face(page),(18,y+68))
@@ -101,15 +95,22 @@ def preview(dest):
             x,top=18+388*(i%3),y+68+154*(i//3)
             gauge=dial(levels[page][i],page==2 and i==0)
             sheet.paste(gauge,(x+13,top+18),gauge)
-            d.text((x+146,top+65),v,font=font(34,True),fill=WHITE)
+            slot=page*6+i
+            d.text((x+146,top+28),text[10+slot],font=font(25),fill=MUTED)
+            d.text((x+146,top+69),v.split()[0],font=font(34,True),fill=WHITE)
+            d.text((x+259,top+74),text[40+slot],font=font(28),fill=WHITE)
         if page==2:
+            for i,left in enumerate((430,946)):
+                d.text((left,y+249),text[70+i],font=font(24),fill=MUTED)
             indicator=strip(30)
             sheet.paste(indicator,(432,y+299),indicator)
-        d.text((44,y+391),TABS[page]+('  /  Estimated from speed' if page==2 else ''),
+        d.text((44,y+391),text[75 if page==2 else 2+page],
                font=font(23),fill=MUTED)
         d.text((1157,y+391),'PREVIEW',anchor='ra',font=font(20,True),fill='#8694a4')
     sheet.resize((840,1344),Image.Resampling.LANCZOS).save(dest)
 
 
 if __name__=='__main__':
-    preview(Path(__file__).resolve().parents[1]/'dist/vehicle-monitor/preview.png')
+    out=Path(__file__).resolve().parents[1]/'dist/vehicle-monitor'
+    preview(out/'preview.png')
+    preview(out/'preview-ru.png',True)

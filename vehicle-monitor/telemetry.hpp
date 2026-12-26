@@ -8,24 +8,23 @@ namespace vm {
 typedef uint64_t Time;
 enum Signal { Speed, Rpm, Pedal, Throttle, Load, Map, Oil, Coolant, Intake,
               Ambient, Transmission, Voltage, Fuel, Flow, Baro, Air, Accel, Peak, Brake, Count };
-struct Field { const char *label, *format; unsigned pid; double low, high; };
+struct Field { const char *format; unsigned pid; double low, high; };
 static const Field fields[Count] = {
-    {"Speed","%.0f km/h",13,0,260}, {"Engine speed","%.0f rpm",12,0,8000},
-    {"Accelerator","%.0f %%",73,0,100}, {"Throttle","%.0f %%",17,0,100},
-    {"Engine load","%.0f %%",4,0,100}, {"Manifold","%.0f kPa",11,0,300},
-    {"Oil","%.0f °C",92,-40,170}, {"Coolant","%.0f °C",5,-40,170},
-    {"Intake air","%.0f °C",15,-40,170}, {"Outside","%.0f °C",70,-40,85},
-    {"Transmission","%.0f °C",0xda12,-48,180}, {"Module voltage","%.1f V",66,0,20},
-    {"Fuel level","%.0f %%",47,0,100}, {"Fuel rate","%.1f L/h",94,0,100},
-    {"Air pressure","%.0f kPa",51,0,130}, {"Air flow","%.1f g/s",16,0,400},
-    {"Longitudinal","%+.2f g",0,-1.5,1.5}, {"Peak acceleration","%.2f g",0,0,1.5},
-    {"Peak braking","%.2f g",0,0,1.5}
+    {"%.0f",13,0,260}, {"%.0f",12,0,8000},
+    {"%.0f",73,0,100}, {"%.0f",17,0,100},
+    {"%.0f",4,0,100}, {"%.0f",11,0,300},
+    {"%.0f",92,-40,170}, {"%.0f",5,-40,170},
+    {"%.0f",15,-40,170}, {"%.0f",70,-40,85},
+    {"%.0f",0xda12,-48,180}, {"%.1f",66,0,20},
+    {"%.0f",47,0,100}, {"%.1f",94,0,100},
+    {"%.0f",51,0,130}, {"%.1f",16,0,400},
+    {"%+.2f",0,-1.5,1.5}, {"%.2f",0,0,1.5},
+    {"%.2f",0,0,1.5}
 };
 static const Signal pages[4][6] = {
     {Speed,Rpm,Pedal,Throttle,Load,Map}, {Oil,Coolant,Transmission,Intake,Ambient,Count},
     {Accel,Peak,Brake,Speed,Count,Count}, {Fuel,Voltage,Flow,Baro,Air,Speed}
 };
-static const char *titles[] = {"Sport","Temperatures","G-Force  /  Estimated from speed","Vehicle"};
 
 inline bool decode(Signal id,const unsigned char* data,unsigned n,double& out) {
     if(id>=Accel || id<Speed) return false;

@@ -5,7 +5,6 @@ using namespace vm;
 
 int main(){
     for(int page=0;page<4;page++){
-        assert(titles[page][0]);
         for(int i=0;i<6;i++){
             Signal id=pages[page][i];
             assert(id==Count || fields[id].high>fields[id].low);

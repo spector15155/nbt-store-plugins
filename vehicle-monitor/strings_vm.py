@@ -1,0 +1,43 @@
+"""Text IDs shared by the RHMI layout, dispatcher and release previews."""
+LANGUAGES = {'en-UK':'English (UK)', 'en-US':'English (US)', 'de':'Deutsch',
+             'es-ES':'Espanol', 'es-US':'Espanol (US)', 'fr-FR':'Francais',
+             'fr-CA':'Francais (CA)', 'it':'Italiano', 'pt':'Portugues',
+             'ru':'Russian', 'pl':'Polski', 'hu':'Hungarian', 'tr':'Turkce'}
+TABS = ['Sport', 'Temperatures', 'G-Force', 'Vehicle']
+RU_TABS = ['Спорт', 'Температуры', 'Перегрузки', 'Автомобиль']
+# Each row follows the six positions of vm::pages.
+ROWS = [
+    ('Speed','Скорость','km/h','км/ч'), ('Engine speed','Обороты','rpm','об/мин'),
+    ('Accelerator','Педаль газа','%','%'), ('Throttle','Дроссель','%','%'),
+    ('Engine load','Нагрузка','%','%'), ('Manifold','Впуск','kPa','кПа'),
+    ('Engine oil','Масло ДВС','°C','°C'), ('Coolant','Антифриз','°C','°C'),
+    ('Gearbox','Коробка','°C','°C'), ('Intake air','На впуске','°C','°C'),
+    ('Outside','Снаружи','°C','°C'), ('','','',''),
+    ('Longitudinal','Продольная','g','g'), ('Peak accel.','Пик разгона','g','g'),
+    ('Peak braking','Пик замедл.','g','g'), ('Speed','Скорость','km/h','км/ч'),
+    ('','','',''), ('','','',''),
+    ('Fuel level','Топливо','%','%'), ('ECU voltage','Питание ЭБУ','V','В'),
+    ('Fuel rate','Расход','L/h','л/ч'), ('Air pressure','Атм. давл.','kPa','кПа'),
+    ('Air flow','Воздух','g/s','г/с'), ('Speed','Скорость','km/h','км/ч')
+]
+
+
+def strings(ru):
+    tabs = RU_TABS if ru else TABS
+    result = {1:'Vehicle Monitor', 70:'Торможение' if ru else 'Braking',
+              71:'Разгон' if ru else 'Acceleration',
+              73:'Нет связи со шлюзом' if ru else 'Gateway unavailable',
+              74:'Ожидание данных автомобиля' if ru else 'Waiting for vehicle data',
+              75:'Продольная перегрузка рассчитана по скорости' if ru else 'Longitudinal G estimated from speed'}
+    result.update(enumerate(tabs,2))
+    for i, row in enumerate(ROWS):
+        if row[0]:
+            result[10+i] = row[int(ru)]
+            result[40+i] = row[2+int(ru)]
+    return result
+
+
+def resources():
+    return {lang+'.txt': ('100000='+name+'\n'+''.join(
+        f'{key}={value}\n' for key,value in sorted(strings(lang=='ru').items()))).encode('utf-8')
+        for lang,name in LANGUAGES.items()}
