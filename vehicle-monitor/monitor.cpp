@@ -127,18 +127,24 @@ bool init(bmw::PluginApp* self) try {
     }
     bmw::ActionDelegate state={self,&focus};
     self->addHandler(10,1,state);
-    render(nowMs(),true);
+    // The HMI owns the models only after registration. The first focus
+    // publishes the complete page and starts the telemetry loop.
     return true;
 } catch(...){ stop(); return false; }
 void finalize(bmw::PluginApp* self) try {
-    stop(); queued=false; app=NULL; self->onFinalize();
+    if(app==self){stop();queued=false;app=NULL;}
+    self->onFinalize();
 } catch(...){ stop(); }
 void error(bmw::PluginApp*,unsigned,const bmw::BasicString<char>&){ stop(); }
 bmw::PluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& p,const bmw::Bundle& c) try {
     if(app || !dlsym(RTLD_DEFAULT,"_ZTVN3bmw8RunnableE")) return NULL;
     page=0; queued=false; stop();
-    app=new bmw::PluginApp(d,bmw::BasicString<char>(name?name:"NpmVehicleMonitor"),
-                           1,0,bmw::RHMI_INTERFACE_VERSION_1,p,c);
+    void* memory=::operator new(sizeof(bmw::PluginApp));
+    memset(memory,0,sizeof(bmw::PluginApp));
+    try{
+        app=new(memory) bmw::PluginApp(d,bmw::BasicString<char>(name?name:"NpmVehicleMonitor"),
+                                       1,0,bmw::RHMI_INTERFACE_VERSION_1,p,c);
+    }catch(...){::operator delete(memory);throw;}
     void** base=*reinterpret_cast<void***>(app);
     memcpy(methods,base-2,sizeof methods);
     methods[23]=(void*)&error; methods[24]=(void*)&init; methods[25]=(void*)&finalize;
@@ -146,7 +152,7 @@ bmw::PluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& p
     return app;
 } catch(...){ stop(); return NULL; }
 void destroy(void* object) try {
-    stop(); app=NULL; queued=false;
+    if(object==app){stop();app=NULL;queued=false;}
     if(object){
         void** table=*reinterpret_cast<void***>(object);
         reinterpret_cast<void(*)(void*)>(table[1])(object);
