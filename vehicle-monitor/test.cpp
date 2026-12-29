@@ -9,6 +9,8 @@ int main(){
     assert(g.target()==0xa9fe1503u);
     g.consider(0x0ade7da4u,0xffffff00u);
     assert(g.target()==0x0ade7d60u);
+    g.consider(0x0ade0101u,0xffffff00u);
+    assert(g.target()==0x0ade7d60u);
     const unsigned char identity[]={0,0,0,9,0,0x11,'D','I','A','G','A','D','R','1','0'};
     g.reply(0x0ade7e61u,identity,sizeof identity);
     g.reply(0x0ade7d61u,identity,sizeof identity-1);
@@ -42,6 +44,8 @@ int main(){
     int pair[2];
     assert(socketpair(AF_UNIX,SOCK_STREAM,0,pair)==0);
     Link l;
+    l.identified=true;l.reset(100);
+    assert(!l.identified && l.next==100);
     l.fd=pair[0]; fcntl(l.fd,F_SETFL,O_NONBLOCK);
     assert(l.step(0,1000));
     unsigned char packet[16];
@@ -89,5 +93,12 @@ int main(){
     close(pair[1]);
     l.local.stamp=4000;l.local.raw=77*64;
     assert(l.step(2,4010) && l.fd==-1 && l.display.value[Speed]==77);
+    l.reset();
+    int high[2];assert(socketpair(AF_UNIX,SOCK_STREAM,0,high)==0);
+    l.fd=fcntl(high[0],F_DUPFD,1100);assert(l.fd>=1100);close(high[0]);
+    assert(fcntl(l.fd,F_SETFL,O_NONBLOCK)==0);
+    l.connecting=true;l.deadline=9000;l.local.attempted=true;
+    assert(l.step(0,8000) && !l.connecting);
+    l.reset();close(high[1]);
     puts("Group frames, fallback snapshots, local speed, rejection and disconnect passed");
 }

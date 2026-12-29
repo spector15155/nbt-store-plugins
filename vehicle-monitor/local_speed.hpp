@@ -28,7 +28,7 @@ struct LocalSpeed {
         int sink=open("/dev/null",O_RDWR);
         if(sink>=0 && fcntl(fds[0],F_SETFL,O_NONBLOCK)==0 && fcntl(fds[0],F_SETFD,FD_CLOEXEC)==0){
             int map[]={sink,sink,sink,fds[1]};
-            char* args[]={(char*)"/fs/sda0/opt/nbtpm/nbtpm",(char*)"vehicle-speed",0};
+            char* args[]={(char*)"/fs/sda1/opt/nbtpm-bt/agent",(char*)"vehicle-speed",0};
             char* env[]={(char*)"LD_LIBRARY_PATH=/boot/lib:/lib:/usr/lib:/fs/sda0/opt/sys/lib",(char*)"LC_ALL=C",0};
             struct inheritance attr;memset(&attr,0,sizeof attr);
             attr.flags=SPAWN_NOZOMBIE|SPAWN_SETSIGDEF|SPAWN_SETSIGMASK;

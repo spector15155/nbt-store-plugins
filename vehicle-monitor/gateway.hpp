@@ -12,6 +12,8 @@ struct Gateway {
         if(!netmask || netmask==0xffffffffu)return;
         bool enet=(ip>>16)==0x0ade;
         if(!enet && (local || (ip>>16)!=0xa9fe))return;
+        if(enet && (local>>16)==0x0ade && ((local^0x0ade7d60u)&mask)==0 &&
+           ((ip^0x0ade7d60u)&netmask)!=0)return;
         local=ip; mask=netmask;
     }
     void identifyNetwork(){
@@ -31,7 +33,7 @@ struct Gateway {
             unsigned ip=0x0ade7d60u; // Observed ENET gateway 10.222.125.96
             return local!=ip && ((ip^local)&mask)==0 ? ip:0;
         }
-        return 0xa9fe1503u;
+        return local!=0xa9fe1503u && ((local^0xa9fe1503u)&mask)==0 ? 0xa9fe1503u:0;
     }
     void reply(unsigned ip,const unsigned char* p,unsigned n){
         if(!local || ip==local || ((ip^local)&mask) || ip==(local|~mask) ||

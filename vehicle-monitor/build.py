@@ -18,7 +18,7 @@ import json
 import hashlib
 
 NAME = "NpmVehicleMonitor"
-DOC = dict(id="vehicle-monitor", name="Vehicle Data", version="0.2.1",
+DOC = dict(id="vehicle-monitor", name="Vehicle Data", version="0.2.2",
            kind="pluginapp", packageId=NAME)
 PAGES = strings_vm.TABS
 

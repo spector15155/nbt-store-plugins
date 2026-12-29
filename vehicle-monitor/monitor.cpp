@@ -3,12 +3,32 @@
 // PluginApp factory and dispatcher bridge follow the NpmManager ABI.
 #include "framework.hpp"
 #include "link.hpp"
-#include <new>
+#include <sys/stat.h>
 #include <time.h>
 #include <dlfcn.h>
 
 namespace {
 using namespace vm;
+// Use the existing Store log only. A missing log must not prevent startup.
+void trace(const char* stage) throw(){
+    const char* path="/var/opt/nbtpm/manager.log";
+    struct stat s;
+    if(lstat(path,&s) || !S_ISREG(s.st_mode) || s.st_uid!=geteuid() ||
+       s.st_nlink!=1 || (s.st_mode&07777)!=0600 || s.st_size>1024*1024)return;
+    int flags=O_WRONLY|O_APPEND|O_NONBLOCK;
+#ifdef O_NOFOLLOW
+    flags|=O_NOFOLLOW;
+#endif
+    int fd=open(path,flags);
+    if(fd<0)return;
+    struct stat out;
+    if(!fstat(fd,&out) && out.st_dev==s.st_dev && out.st_ino==s.st_ino){
+        char line[128];
+        int n=snprintf(line,sizeof line,"Vehicle Data 0.2.2 pid=%d %s\n",(int)getpid(),stage);
+        if(n>0 && n<(int)sizeof line)write(fd,line,n);
+    }
+    close(fd);
+}
 bmw::PluginApp* app;
 Link linkState;
 void* methods[36];
@@ -117,7 +137,8 @@ bool change(void* context,const bmw::Parcel&) try {
 void noop(void*){}
 bool init(bmw::PluginApp* self) try {
     void** table=(void**)dlsym(RTLD_DEFAULT,"_ZTVN3bmw8RunnableE");
-    if(!table || !self->onInit()) return false;
+    if(!table){trace("dispatcher unavailable");return false;}
+    if(!self->onInit()){trace("HMI rejected initialization");return false;}
     memcpy(callbacks,table,sizeof callbacks);
     callbacks[2]=(void*)&noop; callbacks[3]=(void*)&noop; callbacks[4]=(void*)&tick;
     runner.vptr=callbacks+2;
@@ -127,30 +148,26 @@ bool init(bmw::PluginApp* self) try {
     }
     bmw::ActionDelegate state={self,&focus};
     self->addHandler(10,1,state);
-    // The HMI owns the models only after registration. The first focus
-    // publishes the complete page and starts the telemetry loop.
+    trace("initialized");
     return true;
-} catch(...){ stop(); return false; }
+} catch(...){ trace("initialization exception");stop();return false; }
 void finalize(bmw::PluginApp* self) try {
     if(app==self){stop();queued=false;app=NULL;}
     self->onFinalize();
 } catch(...){ stop(); }
 void error(bmw::PluginApp*,unsigned,const bmw::BasicString<char>&){ stop(); }
 bmw::PluginApp* create(bmw::IDispatcher& d,const char* name,const bmw::Bundle& p,const bmw::Bundle& c) try {
-    if(app || !dlsym(RTLD_DEFAULT,"_ZTVN3bmw8RunnableE")) return NULL;
+    if(app){trace("already created");return NULL;}
+    trace("creating");
     page=0; queued=false; stop();
-    void* memory=::operator new(sizeof(bmw::PluginApp));
-    memset(memory,0,sizeof(bmw::PluginApp));
-    try{
-        app=new(memory) bmw::PluginApp(d,bmw::BasicString<char>(name?name:"NpmVehicleMonitor"),
-                                       1,0,bmw::RHMI_INTERFACE_VERSION_1,p,c);
-    }catch(...){::operator delete(memory);throw;}
+    app=new bmw::PluginApp(d,bmw::BasicString<char>(name?name:"NpmVehicleMonitor"),
+                           1,0,bmw::RHMI_INTERFACE_VERSION_1,p,c);
     void** base=*reinterpret_cast<void***>(app);
     memcpy(methods,base-2,sizeof methods);
     methods[23]=(void*)&error; methods[24]=(void*)&init; methods[25]=(void*)&finalize;
     *reinterpret_cast<void***>(app)=methods+2;
     return app;
-} catch(...){ stop(); return NULL; }
+} catch(...){ trace("factory exception");stop();return NULL; }
 void destroy(void* object) try {
     if(object==app){stop();app=NULL;queued=false;}
     if(object){

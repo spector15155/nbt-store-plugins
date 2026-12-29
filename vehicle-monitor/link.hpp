@@ -3,7 +3,7 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
-#include <sys/select.h>
+#include <poll.h>
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
@@ -12,7 +12,7 @@
 
 namespace vm {
 // One non-blocking socket per visible view. Only the fixed read list below
-// can reach the car. One HSFZ identification per view, no ECU writes.
+// can reach the car. One HSFZ identification per connection attempt, no ECU writes.
 struct Link {
     int fd;
     Gateway gateway;
@@ -36,6 +36,7 @@ struct Link {
         if(fd>=0) close(fd);
         fd=-1; connecting=false; identifying=false; pending=Count; cursor=used=0;
         total=group=0;
+        identified=false;
         if(!retry){single=false;local.stop();display.clear();memset(unsupported,0,sizeof unsupported);identified=false;misses=rejected=0;gateway=Gateway();}
         next=retry; if(!retry)samples.clear();
     }
@@ -55,7 +56,7 @@ struct Link {
         fd=socket(AF_INET,SOCK_DGRAM,0);
         int on=1;
         sockaddr_in a; memset(&a,0,sizeof a); a.sin_family=AF_INET;
-        a.sin_addr.s_addr=htonl(gateway.local);
+        a.sin_addr.s_addr=htonl(gateway.local);a.sin_port=htons(7811);
         const unsigned char query[]={0,0,0,0,0,0x11};
         if(fd>=0 && fcntl(fd,F_SETFL,O_NONBLOCK)==0 &&
            setsockopt(fd,SOL_SOCKET,SO_BROADCAST,&on,sizeof on)==0 &&
@@ -83,12 +84,12 @@ struct Link {
     bool openSocket(Time now){
         if(!gateway.target())return false;
         fd=socket(AF_INET,SOCK_STREAM,0);
-        if(fd<0 || fd>=FD_SETSIZE || fcntl(fd,F_SETFL,O_NONBLOCK)<0) return false;
+        if(fd<0 || fcntl(fd,F_SETFL,O_NONBLOCK)<0) return false;
         sockaddr_in a; memset(&a,0,sizeof a); a.sin_family=AF_INET;
         a.sin_port=htons(6801); a.sin_addr.s_addr=htonl(gateway.target());
         connecting=connect(fd,(sockaddr*)&a,sizeof a)!=0;
         deadline=now+1200;
-        return !connecting || errno==EINPROGRESS;
+        return !connecting || errno==EINPROGRESS || errno==EWOULDBLOCK;
     }
     bool sendRead(){
         pending=reads[cursor];
@@ -169,6 +170,8 @@ struct Link {
             local.readLatest(now);
             if(local.fresh(now) && local.stamp!=samples.stamp[Speed]){
                 samples.set(Speed,local.raw/64.0,local.stamp);
+                // Local speed must remain visible even if every diagnostic read fails.
+                display.set(Speed,local.raw/64.0,local.stamp);
                 if(page==2 || cursor==total)display=samples;
             }
         }
@@ -180,9 +183,10 @@ struct Link {
         }
         if(fd<0) return now<next || (identified?openSocket(now):beginIdentification(now));
         if(connecting){
-            fd_set out; FD_ZERO(&out); FD_SET(fd,&out); timeval tv={0,0};
-            int ready=select(fd+1,0,&out,0,&tv);
-            if(!ready) return now<deadline;
+            pollfd out={fd,POLLOUT,0};
+            int ready=poll(&out,1,0);
+            if(!ready || (ready<0 && errno==EINTR))return now<deadline;
+            if(ready<0 || !(out.revents&POLLOUT) || (out.revents&(POLLERR|POLLHUP|POLLNVAL)))return false;
             int err=0; socklen_t len=sizeof err;
             if(ready<0 || getsockopt(fd,SOL_SOCKET,SO_ERROR,&err,&len) || err) return false;
             connecting=false;
