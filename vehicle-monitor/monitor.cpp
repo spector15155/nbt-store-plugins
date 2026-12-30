@@ -24,7 +24,7 @@ void trace(const char* stage) throw(){
     struct stat out;
     if(!fstat(fd,&out) && out.st_dev==s.st_dev && out.st_ino==s.st_ino){
         char line[128];
-        int n=snprintf(line,sizeof line,"Vehicle Data 0.2.2 pid=%d %s\n",(int)getpid(),stage);
+        int n=snprintf(line,sizeof line,"Vehicle Data 0.2.3 pid=%d %s\n",(int)getpid(),stage);
         if(n>0 && n<(int)sizeof line)write(fd,line,n);
     }
     close(fd);
@@ -97,7 +97,7 @@ void render(Time now,bool force){
     }
     int status=count?(page==2?75:2+page):
         linkState.gateway.conflict?76:linkState.rejected>=3?77:linkState.misses>=3?78:
-        linkState.fd<0 && linkState.next?73:74;
+        linkState.fd<0 && linkState.next && linkState.failure?int(linkState.failure):74;
     if(force || lastStatus!=status){
         app->updateModel(60,bmw::TextID(status));
         lastStatus=status;

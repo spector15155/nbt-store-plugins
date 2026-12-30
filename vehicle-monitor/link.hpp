@@ -16,7 +16,8 @@ namespace vm {
 struct Link {
     int fd;
     Gateway gateway;
-    bool connecting,identifying,identified;
+    bool connecting,identifying,identified,alternate;
+    unsigned failure;
     unsigned misses,rejected;
     unsigned cursor, used;
     LocalSpeed local;
@@ -31,8 +32,13 @@ struct Link {
     bool unsupported[Count];
     static unsigned interval(int page){return page==2?200:page==0?250:1000;}
     Samples samples;
-    Link():fd(-1),connecting(false),identifying(false),identified(false),misses(0),rejected(0),cursor(0),used(0),total(0),group(0),single(false),cycle(0),pending(Count),deadline(0),next(0){memset(unsupported,0,sizeof unsupported);}
+    Link():fd(-1),connecting(false),identifying(false),identified(false),alternate(false),failure(0),misses(0),rejected(0),cursor(0),used(0),total(0),group(0),single(false),cycle(0),pending(Count),deadline(0),next(0){memset(unsupported,0,sizeof unsupported);}
     void reset(Time retry=0){
+        if(!retry){alternate=false;failure=0;}
+        else if(!gateway.conflict){
+            failure=!gateway.local?79:!gateway.target()?80:73;
+            if(gateway.other)alternate=!alternate;
+        }
         if(fd>=0) close(fd);
         fd=-1; connecting=false; identifying=false; pending=Count; cursor=used=0;
         total=group=0;
@@ -52,18 +58,20 @@ struct Link {
     bool beginIdentification(Time now){
         identified=true;
         gateway.identifyNetwork();
-        if(!gateway.local)return openSocket(now);
+        gateway.selectNetwork(alternate);
+        if(!gateway.local)return false;
         fd=socket(AF_INET,SOCK_DGRAM,0);
         int on=1;
         sockaddr_in a; memset(&a,0,sizeof a); a.sin_family=AF_INET;
         a.sin_addr.s_addr=htonl(gateway.local);a.sin_port=htons(7811);
         const unsigned char query[]={0,0,0,0,0,0x11};
+        if(fd>=0)setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&on,sizeof on);
         if(fd>=0 && fcntl(fd,F_SETFL,O_NONBLOCK)==0 &&
            setsockopt(fd,SOL_SOCKET,SO_BROADCAST,&on,sizeof on)==0 &&
            bind(fd,(sockaddr*)&a,sizeof a)==0){
             a.sin_addr.s_addr=htonl(gateway.local|~gateway.mask);a.sin_port=htons(6811);
             if(sendto(fd,query,sizeof query,0,(sockaddr*)&a,sizeof a)==sizeof query){
-                identifying=true;deadline=now+600;return true;
+                identifying=true;deadline=now+1500;return true;
             }
         }
         if(fd>=0)close(fd);
@@ -73,9 +81,10 @@ struct Link {
         for(int i=0;i<4;i++){
             sockaddr_in source;memset(&source,0,sizeof source);
             socklen_t len=sizeof source;
-            int n=recvfrom(fd,buffer,sizeof buffer,0,(sockaddr*)&source,&len);
+            unsigned char identity[4096];
+            int n=recvfrom(fd,identity,sizeof identity,0,(sockaddr*)&source,&len);
             if(n<=0)break;
-            if(source.sin_family==AF_INET)gateway.reply(ntohl(source.sin_addr.s_addr),buffer,n);
+            if(source.sin_family==AF_INET)gateway.reply(ntohl(source.sin_addr.s_addr),identity,n);
         }
         if(now<deadline)return true;
         close(fd);fd=-1;identifying=false;
@@ -86,9 +95,11 @@ struct Link {
         fd=socket(AF_INET,SOCK_STREAM,0);
         if(fd<0 || fcntl(fd,F_SETFL,O_NONBLOCK)<0) return false;
         sockaddr_in a; memset(&a,0,sizeof a); a.sin_family=AF_INET;
+        a.sin_addr.s_addr=htonl(gateway.local);
+        if(bind(fd,(sockaddr*)&a,sizeof a)!=0)return false;
         a.sin_port=htons(6801); a.sin_addr.s_addr=htonl(gateway.target());
         connecting=connect(fd,(sockaddr*)&a,sizeof a)!=0;
-        deadline=now+1200;
+        deadline=now+2500;
         return !connecting || errno==EINPROGRESS || errno==EWOULDBLOCK;
     }
     bool sendRead(){

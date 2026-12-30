@@ -29,6 +29,8 @@ def strings(ru):
               77:'Блок не поддерживает запрошенные данные' if ru else 'Requested data rejected by the control unit',
               78:'Нет ответа от блока управления' if ru else 'No response from the control unit',
               71:'Разгон' if ru else 'Acceleration',
+              79:'Сеть автомобиля недоступна' if ru else 'Vehicle network unavailable',
+              80:'Шлюз не ответил на запрос адреса' if ru else 'No gateway identification reply',
               73:'Нет связи со шлюзом' if ru else 'Gateway unavailable',
               74:'Ожидание данных автомобиля' if ru else 'Waiting for vehicle data',
               75:'Продольная перегрузка рассчитана по скорости' if ru else 'Longitudinal G estimated from speed'}

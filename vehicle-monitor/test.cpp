@@ -5,6 +5,23 @@ using namespace vm;
 
 int main(){
     Gateway g;
+    assert(!g.target());
+    Gateway dual;
+    dual.consider(0x0ade0101u,0xffffff00u);
+    dual.consider(0xa9fec777u,0xffff0000u);
+    dual.selectNetwork(false);
+    assert(dual.local==0xa9fec777u && dual.target()==0xa9fe1503u);
+    Gateway dual2;
+    dual2.consider(0xa9fec777u,0xffff0000u);
+    dual2.consider(0x0ade7da4u,0xffffff00u);
+    dual2.selectNetwork(true);
+    assert(dual2.local==0xa9fec777u);
+    unsigned char separated[]={0,0,0,11,0,0x12,'D','I','A','G','A','D','R',':',' ','1','0'};
+    dual2.reply(0xa9fe1511u,separated,sizeof separated);
+    assert(dual2.target()==0xa9fe1511u);
+    separated[13]='=';separated[14]='\t';
+    dual2.reply(0xa9fe1512u,separated,sizeof separated);
+    assert(dual2.conflict && !dual2.target());
     g.consider(0xa9fe0123u,0xffff0000u);
     assert(g.target()==0xa9fe1503u);
     g.consider(0x0ade7da4u,0xffffff00u);
