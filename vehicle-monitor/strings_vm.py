@@ -31,6 +31,12 @@ def strings(ru):
               71:'Разгон' if ru else 'Acceleration',
               79:'Сеть автомобиля недоступна' if ru else 'Vehicle network unavailable',
               80:'Шлюз не ответил на запрос адреса' if ru else 'No gateway identification reply',
+              81:'Не удалось открыть UDP 7811' if ru else 'Cannot open UDP 7811',
+              82:'Не удалось открыть сокет на HU' if ru else 'Cannot open HU socket',
+              83:'Шлюз найден, TCP 6801 недоступен' if ru else 'Gateway identified, TCP 6801 unavailable',
+              84:'Нет ответа UDP и TCP 6801' if ru else 'No UDP reply or TCP 6801 connection',
+              85:'Связь со шлюзом прервана' if ru else 'Gateway connection closed',
+              86:'Ошибка отправки запроса данных' if ru else 'Vehicle data request failed',
               73:'Нет связи со шлюзом' if ru else 'Gateway unavailable',
               74:'Ожидание данных автомобиля' if ru else 'Waiting for vehicle data',
               75:'Продольная перегрузка рассчитана по скорости' if ru else 'Longitudinal G estimated from speed'}

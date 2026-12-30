@@ -4,6 +4,29 @@
 using namespace vm;
 
 int main(){
+    Gateway hex;
+    hex.consider(0xa9fec777u,0xffff0000u);
+    unsigned char frame[]={0,0,0,10,0,0x11,'D','I','A','G','A','D','R',':','0','a'};
+    hex.reply(0xa9fe2001u,frame,sizeof frame);
+    assert(hex.found==0xa9fe2001u && hex.target()!=hex.fallback());
+    frame[15]='A';hex.reply(0xa9fe2001u,frame,sizeof frame);
+    frame[15]='B';hex.reply(0xa9fe2002u,frame,sizeof frame);
+    assert(!hex.conflict);
+    // Exercise a non-blocking TCP connection, request and display via loopback.
+    int server=socket(AF_INET,SOCK_STREAM,0);assert(server>=0);
+    sockaddr_in local;memset(&local,0,sizeof local);local.sin_family=AF_INET;
+    local.sin_addr.s_addr=htonl(INADDR_LOOPBACK);local.sin_port=htons(6801);
+    int reuse=1;setsockopt(server,SOL_SOCKET,SO_REUSEADDR,&reuse,sizeof reuse);
+    assert(!bind(server,(sockaddr*)&local,sizeof local) && !listen(server,1));
+    Link tcp;tcp.gateway.local=INADDR_LOOPBACK;tcp.gateway.found=INADDR_LOOPBACK;
+    assert(tcp.openSocket(100));
+    int peer=accept(server,0,0);assert(peer>=0);
+    assert(tcp.step(2,150));
+    unsigned char request[16];assert(read(peer,request,sizeof request)==10 && request[9]==13);
+    const unsigned char speed[]={0,0,0,5,0,1,0x12,0xf4,0x41,13,44};
+    assert(write(peer,speed,sizeof speed)==sizeof speed && tcp.step(2,200));
+    assert(tcp.display.value[Speed]==44);
+    close(peer);close(server);tcp.reset();
     Gateway g;
     assert(!g.target());
     Gateway dual;

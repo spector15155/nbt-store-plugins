@@ -24,7 +24,7 @@ void trace(const char* stage) throw(){
     struct stat out;
     if(!fstat(fd,&out) && out.st_dev==s.st_dev && out.st_ino==s.st_ino){
         char line[128];
-        int n=snprintf(line,sizeof line,"Vehicle Data 0.2.3 pid=%d %s\n",(int)getpid(),stage);
+        int n=snprintf(line,sizeof line,"Vehicle Data 0.2.4 pid=%d %s\n",(int)getpid(),stage);
         if(n>0 && n<(int)sizeof line)write(fd,line,n);
     }
     close(fd);
@@ -113,7 +113,15 @@ void tick(void*) try {
     queued=false;
     if(!visible || !app) return;
     Time now=nowMs();
-    if(!linkState.step(page,now)) linkState.reset(now+4000);
+    if(!linkState.step(page,now)){
+        int error=errno;
+        unsigned ip=linkState.gateway.target();
+        linkState.reset(now+4000);
+        char detail[96];
+        snprintf(detail,sizeof detail,"stage=%u gateway=%u.%u.%u.%u identified=%d errno=%d",
+            linkState.failure,ip>>24,(ip>>16)&255,(ip>>8)&255,ip&255,linkState.gateway.found!=0,error);
+        trace(detail);
+    }
     render(now,false);
     schedule();
 } catch(...){ stop(); }

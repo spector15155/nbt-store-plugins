@@ -57,7 +57,11 @@ struct Gateway {
             unsigned at=i+7;
             if(p[at]==':' || p[at]=='=')++at;
             while(at<n && (p[at]==' ' || p[at]=='\t'))++at;
-            if(at+2>n || p[at]!='1' || p[at+1]!='0')continue;
+            if(at+2>n)continue;
+            // Accept both forms seen by the Android ENET client.
+            bool gateway=(p[at]=='1' && p[at+1]=='0') ||
+                         (p[at]=='0' && (p[at+1]=='A' || p[at+1]=='a'));
+            if(!gateway)continue;
             if(at+2<n && p[at+2]>='0' && p[at+2]<='9')continue;
             if(found && found!=ip)conflict=true;
             found=ip;

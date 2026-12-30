@@ -12,12 +12,12 @@
 
 namespace vm {
 // One non-blocking socket per visible view. Only the fixed read list below
-// can reach the car. One HSFZ identification per connection attempt, no ECU writes.
+// can reach the car. HSFZ identification on the selected vehicle subnet, no ECU writes.
 struct Link {
     int fd;
     Gateway gateway;
     bool connecting,identifying,identified,alternate;
-    unsigned failure;
+    unsigned failure,stage;
     unsigned misses,rejected;
     unsigned cursor, used;
     LocalSpeed local;
@@ -32,11 +32,11 @@ struct Link {
     bool unsupported[Count];
     static unsigned interval(int page){return page==2?200:page==0?250:1000;}
     Samples samples;
-    Link():fd(-1),connecting(false),identifying(false),identified(false),alternate(false),failure(0),misses(0),rejected(0),cursor(0),used(0),total(0),group(0),single(false),cycle(0),pending(Count),deadline(0),next(0){memset(unsupported,0,sizeof unsupported);}
+    Link():fd(-1),connecting(false),identifying(false),identified(false),alternate(false),failure(0),stage(0),misses(0),rejected(0),cursor(0),used(0),total(0),group(0),single(false),cycle(0),pending(Count),deadline(0),next(0){memset(unsupported,0,sizeof unsupported);}
     void reset(Time retry=0){
         if(!retry){alternate=false;failure=0;}
         else if(!gateway.conflict){
-            failure=!gateway.local?79:!gateway.target()?80:73;
+            failure=!gateway.local?79:!gateway.target()?80:stage?stage:73;
             if(gateway.other)alternate=!alternate;
         }
         if(fd>=0) close(fd);
@@ -56,23 +56,27 @@ struct Link {
         display=samples;
     }
     bool beginIdentification(Time now){
-        identified=true;
+        stage=81;identified=true;
         gateway.identifyNetwork();
         gateway.selectNetwork(alternate);
         if(!gateway.local)return false;
         fd=socket(AF_INET,SOCK_DGRAM,0);
         int on=1;
         sockaddr_in a; memset(&a,0,sizeof a); a.sin_family=AF_INET;
-        a.sin_addr.s_addr=htonl(gateway.local);a.sin_port=htons(7811);
+        // A unicast bind can discard replies addressed to the subnet broadcast.
+        a.sin_addr.s_addr=htonl(INADDR_ANY);a.sin_port=htons(7811);
         const unsigned char query[]={0,0,0,0,0,0x11};
         if(fd>=0)setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&on,sizeof on);
         if(fd>=0 && fcntl(fd,F_SETFL,O_NONBLOCK)==0 &&
            setsockopt(fd,SOL_SOCKET,SO_BROADCAST,&on,sizeof on)==0 &&
            bind(fd,(sockaddr*)&a,sizeof a)==0){
             a.sin_addr.s_addr=htonl(gateway.local|~gateway.mask);a.sin_port=htons(6811);
-            if(sendto(fd,query,sizeof query,0,(sockaddr*)&a,sizeof a)==sizeof query){
-                identifying=true;deadline=now+1500;return true;
+            bool sent=sendto(fd,query,sizeof query,0,(sockaddr*)&a,sizeof a)==sizeof query;
+            if(gateway.fallback()){
+                a.sin_addr.s_addr=htonl(gateway.fallback());
+                if(sendto(fd,query,sizeof query,0,(sockaddr*)&a,sizeof a)==sizeof query)sent=true;
             }
+            if(sent){identifying=true;deadline=now+2500;return true;}
         }
         if(fd>=0)close(fd);
         fd=-1;return openSocket(now);
@@ -92,12 +96,14 @@ struct Link {
     }
     bool openSocket(Time now){
         if(!gateway.target())return false;
+        stage=82;
         fd=socket(AF_INET,SOCK_STREAM,0);
         if(fd<0 || fcntl(fd,F_SETFL,O_NONBLOCK)<0) return false;
         sockaddr_in a; memset(&a,0,sizeof a); a.sin_family=AF_INET;
         a.sin_addr.s_addr=htonl(gateway.local);
         if(bind(fd,(sockaddr*)&a,sizeof a)!=0)return false;
         a.sin_port=htons(6801); a.sin_addr.s_addr=htonl(gateway.target());
+        stage=gateway.found?83:84;
         connecting=connect(fd,(sockaddr*)&a,sizeof a)!=0;
         deadline=now+2500;
         return !connecting || errno==EINPROGRESS || errno==EWOULDBLOCK;
@@ -202,6 +208,7 @@ struct Link {
             if(ready<0 || getsockopt(fd,SOL_SOCKET,SO_ERROR,&err,&len) || err) return false;
             connecting=false;
         }
+        stage=85;
         if(!receive(now)) return false;
         if(pending!=Count){
             if(now<deadline) return true;
@@ -221,6 +228,7 @@ struct Link {
             if(page==1 && !unsupported[Transmission])reads[total++]=Transmission;
             if(!total){rejected=6;next=now+1000;return true;}
         }
+        stage=86;
         if(!sendRead())return false;
         // First pass fills the view promptly. Subsequent grouped reads are
         // paced per page. Single-PID fallback never pipelines requests.
