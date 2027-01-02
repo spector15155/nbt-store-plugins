@@ -3,7 +3,63 @@
 #include <sys/socket.h>
 using namespace vm;
 
+static void checkCds(){
+    Link l;double value=0;
+    l.cds.update(CarData::Engine,"{\"RPMSpeed\":2350}");
+    l.cds.update(CarData::Temperature,"{\"temperature\":{\"engine\":85,\"oil\":75}}");
+    assert(l.cds.reading(l.display,Rpm,900,0,value) && value==2350);
+    assert(l.cds.reading(l.display,Oil,900,1,value) && value==75);
+    assert(l.cds.reading(l.display,Coolant,900,1,value) && value==85);
+    assert(!l.cds.reading(l.display,Transmission,900,1,value));
+    l.display.set(Rpm,3240,1000);
+    assert(l.cds.reading(l.display,Rpm,1100,0,value) && value==3240);
+    assert(l.cds.reading(l.display,Rpm,5000,0,value) && value==2350);
+    l.cds.update(CarData::Engine,"{\"RPMSpeed\":null}");
+    assert(!l.cds.reading(l.display,Rpm,5000,0,value));
+    l.cds.update(CarData::Temperature,"{\"engine\":94,\"oil\":0}");
+    assert(!l.cds.present[Oil] && l.cds.present[Coolant]);
+    l.cds.update(CarData::Road,"{\"speedActual\":12.5}");
+    assert(l.step(2,5500) && l.fd<0);
+    l.cds.update(CarData::Road,"{\"speedActual\":30.5}");
+    assert(l.step(2,6010) && l.fd<0);
+    assert(l.cds.reading(l.display,Accel,6010,2,value) && value>.99 && value<1.01);
+    l.cds.update(CarData::Road,"{\"speedActual\":1km}");
+    assert(!l.cds.reading(l.display,Accel,6020,2,value));
+    l.reset();
+    assert(!l.cds.present[Coolant]);
+}
+static void checkFallback(){
+    Link l;int p[2];assert(!pipe(p));
+    l.most.fd=p[0];assert(fcntl(p[0],F_SETFL,O_NONBLOCK)==0);
+    const unsigned char bytes[]={12,2,0x32,0xa0,13,1,77,0,92,1,132,0,4,3,200,0};
+    assert(write(p[1],bytes,2)==2 && l.step(0,200));
+    assert(!l.display.stamp[Rpm]);
+    assert(write(p[1],bytes+2,sizeof bytes-2)==sizeof bytes-2 && l.step(0,250));
+    assert(l.display.value[Rpm]==3240 && l.display.value[Speed]==77);
+    assert(!l.display.stamp[Oil] && !l.display.stamp[Load]);
+    l.switchPage(1);assert(l.most.fd<0);close(p[1]);
+    DiagnosticLease first,second;
+    assert(first.acquire() && !second.acquire() && first.requested());
+    first.release();assert(second.acquire());second.release();
+}
+static void checkIdentification(){
+    int udp=socket(AF_INET,SOCK_DGRAM,0);
+    sockaddr_in a;memset(&a,0,sizeof a);a.sin_family=AF_INET;
+    a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);a.sin_port=htons(6811);
+    assert(!bind(udp,(sockaddr*)&a,sizeof a));
+    Link l;l.gateway.local=0x7f000002;l.gateway.mask=0xff000000;
+    l.gateway.configured=INADDR_LOOPBACK;
+    assert(l.discover(100,0));
+    pollfd ready={udp,POLLIN,0};assert(poll(&ready,1,500)>0);
+    unsigned char buf[32];socklen_t n=sizeof a;
+    assert(recvfrom(udp,buf,sizeof buf,0,(sockaddr*)&a,&n)==6 && buf[5]==0x11);
+    const unsigned char reply[]={0,0,0,9,0,0x11,'D','I','A','G','A','D','R','1','0'};
+    assert(sendto(udp,reply,sizeof reply,0,(sockaddr*)&a,n)==sizeof reply);
+    assert(l.identify(200) && l.gateway.found==INADDR_LOOPBACK);
+    l.reset();close(udp);
+}
 int main(){
+    checkCds();checkFallback();checkIdentification();
     Gateway hex;
     hex.consider(0xa9fec777u,0xffff0000u);
     unsigned char frame[]={0,0,0,10,0,0x11,'D','I','A','G','A','D','R',':','0','a'};
@@ -37,8 +93,17 @@ int main(){
     Gateway dual2;
     dual2.consider(0xa9fec777u,0xffff0000u);
     dual2.consider(0x0ade7da4u,0xffffff00u);
-    dual2.selectNetwork(true);
+    dual2.selectNetwork(false);
     assert(dual2.local==0xa9fec777u);
+    Gateway preferred=dual2;
+    preferred.selectNetwork(false,0x0ade7d57u);
+    assert(preferred.local==0x0ade7da4u && preferred.target()==0x0ade7d57u);
+    Gateway other;
+    other.consider(0x0ade7da4u,0xffffff00u);
+    other.consider(0xa9fec777u,0xffff0000u);
+    other.selectNetwork(true,0x7f000001u);
+    assert(other.local==0x0ade7da4u && other.target()==0x0ade7d60u);
+    assert(!Gateway::usable(0x0ade7dffu,other.local,other.mask));
     unsigned char separated[]={0,0,0,11,0,0x12,'D','I','A','G','A','D','R',':',' ','1','0'};
     dual2.reply(0xa9fe1511u,separated,sizeof separated);
     assert(dual2.target()==0xa9fe1511u);
@@ -96,6 +161,8 @@ int main(){
     assert(l.pending==Speed && !l.display.stamp[Speed]);
     assert(write(pair[1],result+11,sizeof(result)-11)==sizeof(result)-11 && l.step(0,1100));
     assert(l.display.value[Speed]==82 && l.display.value[Rpm]==3240 && l.pending==Count);
+    assert(fabs(l.display.value[Pedal]-12500.0/255)<.001 && fabs(l.display.value[Throttle]-10000.0/255)<.001);
+    assert(fabs(l.display.value[Load]-5000.0/255)<.001 && l.display.value[Map]==128);
     for(int k=0;k<6;k++)assert(l.display.stamp[pages[0][k]]==1100);
     assert(l.step(0,1249) && l.pending==Count);
     assert(l.step(0,1250) && l.pending==Speed);
@@ -119,9 +186,21 @@ int main(){
     l.consume(temps,sizeof temps,2750);
     assert(!l.display.stamp[Oil]);
     assert(l.step(1,2850) && read(pair[1],packet,16)==11 && packet[7]==0x18);
+    const unsigned char waiting[]={0x18,0xf4,0x7f,0x22,0x78};
+    l.consume(waiting,sizeof waiting,2870);
+    assert(l.deadline==7850 && l.pending==Transmission);
     const unsigned char gearbox[]={0x18,0xf4,0x62,0xda,0x12,0,129};
     l.consume(gearbox,sizeof gearbox,2900);
     assert(l.display.value[Transmission]==81 && l.display.value[Oil]==98);
+    assert(l.display.value[Coolant]==93 && l.display.value[Intake]==35 && l.display.value[Ambient]==17);
+    l.switchPage(3);
+    assert(l.step(3,2920) && read(pair[1],packet,16)==15 && packet[9]==47 && packet[14]==13);
+    const unsigned char vehicle[]={0,0,0,18,0,1,0x12,0xf4,0x41,47,204,66,0x39,0xf8,
+                                   94,0,125,51,101,16,0x04,0xd2,13,67};
+    assert(write(pair[1],vehicle,sizeof vehicle)==sizeof vehicle && l.step(3,2960));
+    assert(l.display.value[Fuel]==80 && l.display.value[Voltage]==14.84);
+    assert(l.display.value[Flow]==6.25 && l.display.value[Baro]==101);
+    assert(l.display.value[Air]==12.34 && l.display.value[Speed]==67);
     l.switchPage(0);
     l.local.stamp=3000;l.local.raw=83*64;
     assert(l.step(0,3020) && read(pair[1],packet,16)==14 && packet[9]==12);
@@ -140,5 +219,5 @@ int main(){
     l.connecting=true;l.deadline=9000;l.local.attempted=true;
     assert(l.step(0,8000) && !l.connecting);
     l.reset();close(high[1]);
-    puts("Group frames, fallback snapshots, local speed, rejection and disconnect passed");
+    puts("All four tabs, UDP, TCP, CDS, MOST pipe, lease, rejection and disconnect passed");
 }

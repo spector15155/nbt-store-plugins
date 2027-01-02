@@ -41,7 +41,7 @@ inline bool decode(Signal id,const unsigned char* data,unsigned n,double& out) {
     case Fuel: case Pedal: case Throttle: case Load: out=raw*100/255; break;
     default: out=raw;
     }
-    if(id==Voltage && (out<5 || out>20)) return false;
+    if(id==Voltage && (out<6 || out>18)) return false;
     if(id==Rpm && out>12000) return false;
     if(id>=Oil && id<=Transmission && (out<fields[id].low || out>fields[id].high)) return false;
     return true;

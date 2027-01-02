@@ -3,6 +3,7 @@
 // PluginApp factory and dispatcher bridge follow the NpmManager ABI.
 #include "framework.hpp"
 #include "link.hpp"
+#include "cds_bridge.hpp"
 #include <sys/stat.h>
 #include <time.h>
 #include <dlfcn.h>
@@ -24,13 +25,14 @@ void trace(const char* stage) throw(){
     struct stat out;
     if(!fstat(fd,&out) && out.st_dev==s.st_dev && out.st_ino==s.st_ino){
         char line[128];
-        int n=snprintf(line,sizeof line,"Vehicle Data 0.2.4 pid=%d %s\n",(int)getpid(),stage);
+        int n=snprintf(line,sizeof line,"Vehicle Data 0.2.5 pid=%d %s\n",(int)getpid(),stage);
         if(n>0 && n<(int)sizeof line)write(fd,line,n);
     }
     close(fd);
 }
 bmw::PluginApp* app;
 Link linkState;
+CdsBridge subscriptions;
 void* methods[36];
 void* callbacks[5];
 struct Runner { void** vptr; } runner;
@@ -47,11 +49,13 @@ Time nowMs(){
 }
 void stop(){
     visible=false;
+    subscriptions.stop();
     linkState.reset();
 }
 void render(Time now,bool force){
     const Samples& data=linkState.display;
-    unsigned count=0;
+    unsigned count=0,expected=0;
+    bool unsupported=false;
     if(force){
         for(int i=0;i<2;i++){
             if(page==2) app->updateModel(90+i,bmw::TextID(70+i));
@@ -76,10 +80,12 @@ void render(Time now,bool force){
         char value[48]="--";
         int bar=blank ? 57001 : 57151;
         if(blank) value[0]=0;
-        if(data.fresh(id,now,page)){
+        if(!blank)++expected;
+        if(!blank && linkState.unsupported[id])unsupported=true;
+        double v;
+        if(linkState.cds.reading(data,id,now,page,v)){
             count++;
             const Field& f=fields[id];
-            double v=data.value[id];
             snprintf(value,sizeof value,f.format,v);
             double fraction=(v-f.low)/(f.high-f.low);
             int level=fraction<0?0:fraction>1?50:int(fraction*50+.5);
@@ -95,7 +101,12 @@ void render(Time now,bool force){
             lastBar[i]=bar;
         }
     }
-    int status=count?(page==2?75:2+page):
+    int status=count && page==2?75:
+        linkState.most.fd>=0?(count?87:88):
+        count==expected?2+page:
+        linkState.failure==89?89:
+        count && (unsupported || linkState.failure || linkState.rejected || linkState.misses)?90:
+        count?2+page:
         linkState.gateway.conflict?76:linkState.rejected>=3?77:linkState.misses>=3?78:
         linkState.fd<0 && linkState.next && linkState.failure?int(linkState.failure):74;
     if(force || lastStatus!=status){
@@ -113,6 +124,7 @@ void tick(void*) try {
     queued=false;
     if(!visible || !app) return;
     Time now=nowMs();
+    bool usedMost=linkState.most.fd>=0;
     if(!linkState.step(page,now)){
         int error=errno;
         unsigned ip=linkState.gateway.target();
@@ -122,6 +134,7 @@ void tick(void*) try {
             linkState.failure,ip>>24,(ip>>16)&255,(ip>>8)&255,ip&255,linkState.gateway.found!=0,error);
         trace(detail);
     }
+    if(usedMost!=(linkState.most.fd>=0))trace(usedMost?"MOST reader ended":"starting MOST reader");
     render(now,false);
     schedule();
 } catch(...){ stop(); }
@@ -129,7 +142,9 @@ bool focus(void*,const bmw::Parcel& p) try {
     bool on=false; p.readBool(on);
     if(!on) stop();
     else if(!visible && app){
-        visible=true; render(nowMs(),true); schedule();
+        visible=true;
+        if(!subscriptions.start(app,linkState.cds,page))trace("CDS unavailable");
+        render(nowMs(),true); schedule();
     }
     return true;
 } catch(...){ stop(); return false; }
@@ -137,7 +152,10 @@ bool change(void* context,const bmw::Parcel&) try {
     if(!app) return false;
     int tab=*static_cast<int*>(context);
     if(tab!=page){
-        page=tab; linkState.switchPage(page); render(nowMs(),true);
+        subscriptions.stop();
+        page=tab; linkState.switchPage(page);
+        if(visible)subscriptions.start(app,linkState.cds,page);
+        render(nowMs(),true);
     }
     schedule();
     return true;

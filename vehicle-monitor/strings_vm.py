@@ -37,6 +37,10 @@ def strings(ru):
               84:'Нет ответа UDP и TCP 6801' if ru else 'No UDP reply or TCP 6801 connection',
               85:'Связь со шлюзом прервана' if ru else 'Gateway connection closed',
               86:'Ошибка отправки запроса данных' if ru else 'Vehicle data request failed',
+              87:'Данные через MOST. Доступны не все параметры' if ru else 'Using MOST. Some readings may be unavailable',
+              88:'Ожидание данных через MOST' if ru else 'Waiting for MOST data',
+              89:'Диагностика занята, повторяем подключение' if ru else 'Diagnostics busy, retrying',
+              90:'Часть данных недоступна' if ru else 'Some readings are unavailable',
               73:'Нет связи со шлюзом' if ru else 'Gateway unavailable',
               74:'Ожидание данных автомобиля' if ru else 'Waiting for vehicle data',
               75:'Продольная перегрузка рассчитана по скорости' if ru else 'Longitudinal G estimated from speed'}

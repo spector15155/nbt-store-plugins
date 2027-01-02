@@ -8,8 +8,31 @@
 #endif
 
 namespace vm {
-// Isolate the MOST callback thread in a short-lived reader. Closing this
-// pipe ends it, including on HMI termination or a switch away from speed.
+// No DSI threads inside HmiMain3D. A closed pipe ends the child.
+inline int readerPipe(int page){
+#ifdef __QNX__
+        int fd=-1;
+        int fds[2];
+        if(pipe(fds)<0)return -1;
+        int sink=open("/dev/null",O_RDWR);
+        if(sink>=0 && fcntl(fds[0],F_SETFL,O_NONBLOCK)==0 && fcntl(fds[0],F_SETFD,FD_CLOEXEC)==0){
+            int map[]={sink,sink,sink,fds[1]};
+            char tab[]={char('0'+page),0};
+            char* args[]={(char*)"/fs/sda1/opt/nbtpm-bt/agent",
+                (char*)(page<0?"vehicle-speed":"vehicle-obd"),page<0?0:tab,0};
+            char* env[]={(char*)"LD_LIBRARY_PATH=/boot/lib:/lib:/usr/lib:/fs/sda0/opt/sys/lib:/opt/os/lib:/opt/core/lib:/opt/car/lib",(char*)"LC_ALL=C",0};
+            struct inheritance attr;memset(&attr,0,sizeof attr);
+            attr.flags=SPAWN_NOZOMBIE|SPAWN_SETSIGDEF|SPAWN_SETSIGMASK;
+            sigfillset(&attr.sigdefault);sigemptyset(&attr.sigmask);
+            if(spawn(args[0],4,map,&attr,args,env)>0)fd=fds[0];
+        }
+        if(sink>=0)close(sink);
+        close(fds[1]);if(fd<0)close(fds[0]);
+        return fd;
+#else
+        (void)page;return -1;
+#endif
+}
 struct LocalSpeed {
     int fd;
     Time started,stamp;
@@ -22,24 +45,8 @@ struct LocalSpeed {
     }
     void start(Time now){
         attempted=true;
-#ifdef __QNX__
-        int fds[2];
-        if(pipe(fds)<0)return;
-        int sink=open("/dev/null",O_RDWR);
-        if(sink>=0 && fcntl(fds[0],F_SETFL,O_NONBLOCK)==0 && fcntl(fds[0],F_SETFD,FD_CLOEXEC)==0){
-            int map[]={sink,sink,sink,fds[1]};
-            char* args[]={(char*)"/fs/sda1/opt/nbtpm-bt/agent",(char*)"vehicle-speed",0};
-            char* env[]={(char*)"LD_LIBRARY_PATH=/boot/lib:/lib:/usr/lib:/fs/sda0/opt/sys/lib",(char*)"LC_ALL=C",0};
-            struct inheritance attr;memset(&attr,0,sizeof attr);
-            attr.flags=SPAWN_NOZOMBIE|SPAWN_SETSIGDEF|SPAWN_SETSIGMASK;
-            sigfillset(&attr.sigdefault);sigemptyset(&attr.sigmask);
-            if(spawn(args[0],4,map,&attr,args,env)>0){fd=fds[0];started=now;}
-        }
-        if(sink>=0)close(sink);
-        close(fds[1]);if(fd<0)close(fds[0]);
-#else
-        (void)now;
-#endif
+        fd=readerPipe(-1);
+        if(fd>=0)started=now;
     }
     void readLatest(Time now){
         if(fd<0)return;

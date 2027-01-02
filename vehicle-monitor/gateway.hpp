@@ -5,9 +5,9 @@
 namespace vm {
 // Only use vehicle interfaces. Addresses below are host byte order.
 struct Gateway {
-    unsigned local,mask,found,other,otherMask;
+    unsigned local,mask,found,other,otherMask,configured;
     bool conflict;
-    Gateway():local(0),mask(0),found(0),other(0),otherMask(0),conflict(false){}
+    Gateway():local(0),mask(0),found(0),other(0),otherMask(0),configured(0),conflict(false){}
     void consider(unsigned ip,unsigned netmask){
         if(!netmask || netmask==0xffffffffu)return;
         bool enet=(ip>>16)==0x0ade;
@@ -23,10 +23,47 @@ struct Gateway {
         }
         local=ip;mask=netmask;
     }
-    void selectNetwork(bool alternate){
-        if(other && (alternate != (fallback()==0))){
+    static bool usable(unsigned ip,unsigned self,unsigned netmask){
+        return self && ip && ip!=self && ((ip^self)&netmask)==0 &&
+               (ip>>16)==(self>>16) && ip!=(self|~netmask) && ip!=(self&netmask);
+    }
+    void selectNetwork(bool alternate,unsigned preferred=0){
+        bool useOther=usable(preferred,other,otherMask) ||
+            (!usable(preferred,local,mask) && (fallback()==0 || usable(0xa9fe1503u,other,otherMask)));
+        if(other && (alternate != useOther)){
             unsigned ip=local,m=mask;local=other;mask=otherMask;other=ip;otherMask=m;
         }
+        configured=usable(preferred,local,mask)?preferred:0;
+    }
+    static unsigned readAddress(const char* path){
+        int fd=open(path,O_RDONLY|O_NONBLOCK
+#ifdef O_NOFOLLOW
+                    |O_NOFOLLOW
+#endif
+        );
+        if(fd<0)return 0;
+        char text[32];struct stat info;
+        int n=!fstat(fd,&info) && S_ISREG(info.st_mode) && info.st_size>0 &&
+              info.st_size<(off_t)sizeof text?read(fd,text,sizeof text):0;
+        close(fd);
+        if(n<=0 || n!=info.st_size || n>=(int)sizeof text || memchr(text,0,n))return 0;
+        while(n && strchr(" \r\n\t",text[n-1]))--n;
+        text[n]=0;in_addr address;
+        return inet_pton(AF_INET,text,&address)==1?ntohl(address.s_addr):0;
+    }
+    unsigned savedAddress() const {
+        static const char* paths[]={
+            "/var/opt/hmi/data/ID5/gateway-ip.txt",
+            "/var/opt/hmi/data/ID5/Plugins/ID6LibraryLab/gateway-ip.txt",
+            "/var/opt/hmi/data/ID5/Plugins/BoostDeck/gateway-ip.txt",
+            "/var/opt/hmi/data/ID5/Plugins/WarmDeck/gateway-ip.txt",
+            "/var/opt/hmi/data/ID5/Plugins/ShiftDeck/gateway-ip.txt"
+        };
+        for(unsigned i=0;i<sizeof paths/sizeof paths[0];++i){
+            unsigned ip=readAddress(paths[i]);
+            if(usable(ip,local,mask) || usable(ip,other,otherMask))return ip;
+        }
+        return 0;
     }
     void identifyNetwork(){
         *this=Gateway();
@@ -42,6 +79,7 @@ struct Gateway {
     }
     unsigned fallback() const {
         if(!local)return 0;
+        if(configured)return configured;
         if((local>>16)==0x0ade){
             unsigned ip=0x0ade7d60u; // Observed ENET gateway 10.222.125.96
             return local!=ip && ((ip^local)&mask)==0 ? ip:0;
@@ -49,8 +87,7 @@ struct Gateway {
         return local!=0xa9fe1503u && ((local^0xa9fe1503u)&mask)==0 ? 0xa9fe1503u:0;
     }
     void reply(unsigned ip,const unsigned char* p,unsigned n){
-        if(!local || ip==local || ((ip^local)&mask) || ip==(local|~mask) ||
-           ip==(local&mask) || n<15 || p[0] || p[1] || unsigned(p[2]*256+p[3])!=n-6 ||
+        if(!usable(ip,local,mask) || n<15 || p[0] || p[1] || unsigned(p[2]*256+p[3])!=n-6 ||
            p[4]!=0 || (p[5]!=0x11 && p[5]!=0x12))return;
         for(unsigned i=6;i+9<=n;i++){
             if(memcmp(p+i,"DIAGADR",7)!=0)continue;
